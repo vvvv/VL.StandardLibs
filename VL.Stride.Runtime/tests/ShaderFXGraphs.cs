@@ -176,7 +176,7 @@ static class ShaderFXGraphs
             }
             else
             {
-                var buffer = StrideHarness.Own(Buffer.Structured.New<Vector4>(device, 1, isUnorderedAccess: true));
+                var buffer = StrideHarness.Own(Buffer.Structured.New<Vector4>(device, 1, unorderedAccess: true));
                 var setItem = new SetItemRWBuffer<Vector4>(new DeclBuffer { Resource = buffer }, plus, new ComputeValue<uint>());
                 var effect = StrideHarness.Own(ShaderGraph.ComposeComputeShader(device, services, ShaderGraph.BuildFinalShaderGraph(setItem)));
                 return effect.EffectInstance;

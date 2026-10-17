@@ -75,8 +75,6 @@ static class StrideHarness
 
     static ServiceRegistry Create()
     {
-        // Done by the node factory of the shader nodes, keeps the pin attributes of the shaders out of the compiled shader
-        ShaderMetadata.RegisterAdditionalShaderAttributes();
         var services = Initialization.GetGlobalStrideServices();
         var effectSystem = services.GetService<EffectSystem>();
         // Folder with a "shaders" folder, copied next to the test assembly

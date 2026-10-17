@@ -90,7 +90,7 @@ public class MaterialWarningTests : StrideTestFixture
     {
         var context = StrideHarness.NewNodeContext("compute");
         var node = new ShaderFXInstance<Vector4>(ShaderFXGraphs.PlainShader, context);
-        var buffer = StrideHarness.Own(global::Stride.Graphics.Buffer.Structured.New<Vector4>(StrideHarness.GraphicsDevice, 1, isUnorderedAccess: true));
+        var buffer = StrideHarness.Own(global::Stride.Graphics.Buffer.Structured.New<Vector4>(StrideHarness.GraphicsDevice, 1, unorderedAccess: true));
         var setItem = new SetItemRWBuffer<Vector4>(new DeclBuffer { Resource = buffer }, node.Output.GetVarValue(), new ComputeValue<uint>());
         StrideHarness.Own(ShaderGraph.ComposeComputeShader(StrideHarness.GraphicsDevice, StrideHarness.Services, ShaderGraph.BuildFinalShaderGraph(setItem)));
         Assert.That(MessagesOf(context), Is.Empty);
