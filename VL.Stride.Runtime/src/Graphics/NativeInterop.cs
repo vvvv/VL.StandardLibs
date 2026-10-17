@@ -20,7 +20,7 @@ namespace VL.Stride.Graphics;
 /// so ask for it again instead of caching it.
 /// </para>
 /// </remarks>
-public static class NativeInterop
+public static unsafe class NativeInterop
 {
     /// <summary>
     /// The graphics API the device uses, <see cref="GraphicsDeviceType.None"/> if it's not one that can be accessed natively.
@@ -36,8 +36,7 @@ public static class NativeInterop
         pointer = default;
         return type != GraphicsDeviceType.None
             && graphicsDevice.GetGraphicsDeviceType() == type
-            && SharpDXInterop.GetNativeDevice(graphicsDevice) is SharpDX.ComObject device
-            && (pointer = device.NativePointer) != default;
+            && (pointer = (nint)GraphicsMarshal.GetNativeDevice(graphicsDevice).Handle) != default;
     }
 
     /// <summary>
@@ -48,8 +47,7 @@ public static class NativeInterop
         pointer = default;
         return type != GraphicsDeviceType.None
             && graphicsDevice.GetGraphicsDeviceType() == type
-            && SharpDXInterop.GetNativeDeviceContext(graphicsDevice) is SharpDX.ComObject context
-            && (pointer = context.NativePointer) != default;
+            && (pointer = (nint)GraphicsMarshal.GetNativeDeviceContext(graphicsDevice).Handle) != default;
     }
 
     /// <inheritdoc cref="TryGetNativeDeviceContextPointer(GraphicsDevice, GraphicsDeviceType, out nint)"/>
@@ -64,8 +62,7 @@ public static class NativeInterop
         pointer = default;
         return type != GraphicsDeviceType.None
             && graphicsResource.GraphicsDevice?.GetGraphicsDeviceType() == type
-            && SharpDXInterop.GetNativeResource(graphicsResource) is SharpDX.ComObject resource
-            && (pointer = resource.NativePointer) != default;
+            && (pointer = (nint)GraphicsMarshal.GetNativeResource(graphicsResource).Handle) != default;
     }
     /// <summary>
     /// Call this after native code has changed the state of the graphics context behind Stride's back (for example by

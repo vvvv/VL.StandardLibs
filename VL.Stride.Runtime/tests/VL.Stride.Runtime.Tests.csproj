@@ -32,10 +32,16 @@
     </ItemGroup>
     <Copy SourceFiles="@(StrideBundle)" DestinationFolder="$(OutDir)data\db\bundles" SkipUnchangedFiles="true" />
   </Target>
+  <PropertyGroup>
+    <!-- The shaders of the tests are files the effect system loads at runtime, not shaders of this assembly: keep them out of Stride's
+         shader generator and asset build, which take every *.sdsl of the project except these excludes (the collision pairs would clash) -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);shaders\**;collisions\**</DefaultItemExcludes>
+  </PropertyGroup>
   <ItemGroup>
+    <!-- Content, not None: Stride's build targets remove all None items of *.sdsl -->
     <!-- Shaders of the tests, made visible to the effect system the way vvvv does it for the shaders folder of a package -->
-    <None Include="shaders\**\*.sdsl" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="shaders\**\*.sdsl" CopyToOutputDirectory="PreserveNewest" />
     <!-- Folders with a shaders folder each, which have shaders of the same names. Made visible by the tests which are about that, one pair per test. -->
-    <None Include="collisions\**\*.sdsl" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="collisions\**\*.sdsl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

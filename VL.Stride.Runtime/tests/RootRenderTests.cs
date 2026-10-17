@@ -11,6 +11,7 @@ using VL.Stride.Rendering.ComputeEffect;
 using VL.Stride.Shaders.ShaderFX;
 using VL.Stride.Shaders.ShaderFX.Control;
 using Buffer = Stride.Graphics.Buffer;
+using ComputeShaderBaseKeys = Stride.Rendering.ComputeEffect.ComputeShaderBaseKeys;
 using ServiceRegistry = Stride.Core.ServiceRegistry;
 
 namespace VL.Stride.Runtime.Tests;
@@ -157,7 +158,7 @@ public class RootRenderTests : StrideTestFixture
     {
         var device = StrideHarness.GraphicsDevice;
         var node = new ShaderFXInstance<Vector4>(Plain(perMaterial));
-        var buffer = StrideHarness.Own(Buffer.Structured.New<Vector4>(device, 1, isUnorderedAccess: true));
+        var buffer = StrideHarness.Own(Buffer.Structured.New<Vector4>(device, 1, unorderedAccess: true));
         var setItem = new SetItemRWBuffer<Vector4>(new DeclBuffer { Resource = buffer }, node.Output.GetVarValue(), new ComputeValue<uint>());
         var effect = StrideHarness.Own(ShaderGraph.ComposeComputeShader(device, StrideHarness.Services, ShaderGraph.BuildFinalShaderGraph(setItem)));
         effect.ThreadGroupSize = Int3.One; // the node sets it from its pin

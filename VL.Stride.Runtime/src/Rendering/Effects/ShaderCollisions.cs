@@ -69,7 +69,7 @@ namespace VL.Stride.Rendering
             var names = new List<string> { shaderName };
             foreach (var baseShader in shaderMetadata.ParsedShader?.BaseShaders ?? Array.Empty<ParsedShader>())
             {
-                var baseName = baseShader.ShaderClass?.Name?.Text;
+                var baseName = baseShader.ShaderClass?.Name?.Name;
                 if (!string.IsNullOrWhiteSpace(baseName) && !names.Contains(baseName))
                     names.Add(baseName);
             }

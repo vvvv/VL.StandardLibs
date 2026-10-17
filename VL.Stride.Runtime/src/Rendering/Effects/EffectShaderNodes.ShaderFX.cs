@@ -14,7 +14,8 @@ using VL.Core;
 using VL.Model;
 using VL.Stride.Shaders.ShaderFX;
 using ServiceRegistry = VL.Core.ServiceRegistry;
-using Variable = Stride.Core.Shaders.Ast.Variable;
+using RGroup = Stride.Shaders.Parsing.SDSL.AST.RGroup;
+using ShaderMember = Stride.Shaders.Parsing.SDSL.AST.ShaderMember;
 
 namespace VL.Stride.Rendering
 {
@@ -128,7 +129,7 @@ namespace VL.Stride.Rendering
         /// <summary>
         /// Whether the key is of a variable the shader declares itself, not one of a base shader or of Stride.
         /// </summary>
-        static bool TryGetDeclaredVariable(ParameterKey key, ShaderMetadata shaderMetadata, [NotNullWhen(true)] out Variable? variable)
+        static bool TryGetDeclaredVariable(ParameterKey key, ShaderMetadata shaderMetadata, [NotNullWhen(true)] out ShaderMember? variable)
         {
             var parsedShader = shaderMetadata.ParsedShader;
             if (parsedShader != null && key.Name == parsedShader.ShaderClass.Name + "." + key.GetVariableName())
@@ -144,7 +145,7 @@ namespace VL.Stride.Rendering
         static bool GetsCompositionPath(ParameterKey key, ShaderMetadata shaderMetadata)
         {
             return TryGetDeclaredVariable(key, shaderMetadata, out var variable)
-                && !variable.Qualifiers.Contains(global::Stride.Core.Shaders.Ast.Stride.StrideStorageQualifier.Stage);
+                && !variable.IsStaged;
         }
 
         /// <summary>
@@ -162,10 +163,8 @@ namespace VL.Stride.Rendering
                 return false;
 
             var isResource = key.Type == ParameterKeyType.Object;
-            return !(variable.Tags is { } tags && tags.TryGetValue("ConstantBuffer", out var tag)
-                && tag is global::Stride.Core.Shaders.Ast.Hlsl.ConstantBuffer block
-                && block.Name.Text == "PerMaterial"
-                && (block.Type is global::Stride.Core.Shaders.Ast.Stride.StrideConstantBufferType) == isResource); // rgroup or cbuffer
+            return !(shaderMetadata.ParsedShader?.GetBuffer(variable) is { Name: "PerMaterial" } buffer
+                && (buffer is RGroup) == isResource); // rgroup or cbuffer
         }
 
         /// <summary>The pins of the descriptions, in the same order.</summary>

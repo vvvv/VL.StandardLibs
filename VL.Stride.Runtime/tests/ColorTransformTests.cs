@@ -150,8 +150,10 @@ public class ColorTransformTests : StrideTestFixture
         var device = StrideHarness.GraphicsDevice;
         using var textureA = Texture.New2D(device, 4, 4, PixelFormat.R8G8B8A8_UNorm, TextureFlags.ShaderResource);
         using var textureB = Texture.New2D(device, 4, 4, PixelFormat.R8G8B8A8_UNorm, TextureFlags.ShaderResource);
-        using var samplerA = SamplerState.New(device, new SamplerStateDescription(TextureFilter.Point, TextureAddressMode.Clamp));
-        using var samplerB = SamplerState.New(device, new SamplerStateDescription(TextureFilter.Linear, TextureAddressMode.Wrap));
+        var samplerDescriptionA = new SamplerStateDescription(TextureFilter.Point, TextureAddressMode.Clamp);
+        var samplerDescriptionB = new SamplerStateDescription(TextureFilter.Linear, TextureAddressMode.Wrap);
+        using var samplerA = SamplerState.New(device, in samplerDescriptionA);
+        using var samplerB = SamplerState.New(device, in samplerDescriptionB);
 
         // The second transform adds the color it gets: the shader compiler drops the first transform (and its resources) if the second ignores its input
         var sourceColor = ShaderFXUtils.Semantic<Color4>("SOURCECOLOR", "SourceColor");
