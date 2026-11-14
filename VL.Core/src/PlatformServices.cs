@@ -1,6 +1,10 @@
-﻿using System;
+﻿#nullable enable
+using Stride.Core.Mathematics;
+using System;
+using System.Collections.Generic;
 using System.Reactive;
 using System.Reactive.Linq;
+using VL.Core.Windowing;
 
 namespace VL.Core
 {
@@ -14,6 +18,9 @@ namespace VL.Core
         IClipboard Clipboard { get; }
         Optional<string> ShowFileDialog(string initialDirectory, string filter = "All files (*.*)|*.*");
         Optional<string> ShowDirectoryDialog(string initialDirectory, string selectedPath);
+
+        /// <summary>The displays (monitors) of the system. Hosts that do not know them return <see cref="NoDisplays.Instance"/>.</summary>
+        IDisplays Displays => NoDisplays.Instance;
     }
 
     public interface IClipboard
@@ -21,7 +28,6 @@ namespace VL.Core
         public string GetText();
         public void SetText(string text);
 
-#nullable enable
         /// <summary>The picture on the clipboard, null when there is none or the host cannot read pictures (the default).</summary>
         public Lib.Basics.Imaging.IImage? GetImage() => null;
 
@@ -40,7 +46,6 @@ namespace VL.Core
         /// has one. Hosts which cannot watch the clipboard give an observable that never fires (the default).
         /// </summary>
         public IObservable<Unit> Changed => Observable.Never<Unit>();
-#nullable restore
     }
 
     public static class Clipboard
@@ -49,7 +54,6 @@ namespace VL.Core
 
         public static void SetText(string text) => PlatformServices.Default.Clipboard?.SetText(text);
 
-#nullable enable
         /// <summary>The picture on the clipboard, null when there is none or the app cannot read pictures.</summary>
         public static Lib.Basics.Imaging.IImage? GetImage() => PlatformServices.Default.Clipboard?.GetImage();
 
@@ -68,6 +72,36 @@ namespace VL.Core
 
         /// <summary>Fires when the content of the clipboard changed, by another program or by this one; the clipboard is only watched while something is subscribed.</summary>
         public static IObservable<Unit> Changed => PlatformServices.Default.Clipboard?.Changed ?? Observable.Never<Unit>();
-#nullable restore
+    }
+
+    /// <summary>The displays of the system. Everything on the UI thread.</summary>
+    public interface IDisplays
+    {
+        IReadOnlyList<DisplayInfo> All { get; }
+
+        DisplayInfo? Primary { get; }
+
+        /// <summary>The display that contains the point (virtual screen pixels), or the nearest one.</summary>
+        DisplayInfo? FromPoint(Int2 pixel);
+
+        /// <summary>Raised when a display was connected, disconnected or changed.</summary>
+        IObservable<Unit> Changed { get; }
+    }
+
+    /// <param name="Bounds">In virtual screen pixels.</param>
+    /// <param name="WorkArea">The part of <paramref name="Bounds"/> that is not taken by system bars, in virtual screen pixels.</param>
+    /// <param name="ScaleFactor">Pixels per DIP.</param>
+    /// <param name="RefreshRate">In Hz, 0 if unknown.</param>
+    /// <param name="CanCoverWithFullscreenWindow">False for a display that is known but that the window system gives no handle for right now (macOS: the screen sleeps, the display comes from CoreGraphics): a request for a fullscreen window on it is refused, <see cref="Windowing.IAppWindow.IsFullscreen"/> stays false.</param>
+    public sealed record DisplayInfo(int Id, string Name, RectangleF Bounds, RectangleF WorkArea, float ScaleFactor, float RefreshRate, bool IsPrimary, bool CanCoverWithFullscreenWindow = true);
+
+    public sealed class NoDisplays : IDisplays
+    {
+        public static NoDisplays Instance { get; } = new();
+
+        public IReadOnlyList<DisplayInfo> All => Array.Empty<DisplayInfo>();
+        public DisplayInfo? Primary => null;
+        public DisplayInfo? FromPoint(Int2 pixel) => null;
+        public IObservable<Unit> Changed => System.Reactive.Linq.Observable.Never<Unit>();
     }
 }
