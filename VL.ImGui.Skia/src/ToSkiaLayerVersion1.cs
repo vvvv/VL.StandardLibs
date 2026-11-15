@@ -1,4 +1,4 @@
-﻿using VL.Lib.IO.Notifications;
+using VL.Lib.IO.Notifications;
 using VL.Skia;
 using ImGuiNET;
 using SkiaSharp;
@@ -45,7 +45,6 @@ namespace VL.ImGui
 
         private bool _disposed;
         float _fontScaling;
-        float _uiScaling;
         Spread<FontConfig?> _fonts = Spread<FontConfig?>.Empty;
 
         CallerInfo? _lastCallerInfo;
@@ -75,6 +74,9 @@ namespace VL.ImGui
 
             using (_context.MakeCurrent())
             {
+                // The scale of the window the layer draws in, not the one of the process (see ToSkiaLayer)
+                updateScaling(fontScaling: _lastCallerInfo.Scaling, uiScaling: _lastCallerInfo.Scaling);
+
                 if (!_fonts.SequenceEqual(fonts))
                 {
                     _fonts = fonts;
@@ -144,15 +146,13 @@ namespace VL.ImGui
 
         void updateScaling(float fontScaling, float uiScaling)
         {
+            // Call this inside MakeCurrent, before anything gets converted
+            _context.SetDIPScaling(uiScaling);
+
             if (fontScaling != _fontScaling)
             {
                 _fontScaling = fontScaling;
                 BuildImFontAtlas(_io.Fonts, _fontPaint, fontScaling, _fonts);
-            }
-            if (uiScaling != _uiScaling) 
-            {
-                _uiScaling = uiScaling;
-                RenderHelper.UpdateUIScaling(uiScaling);
             }
         }
 
@@ -209,9 +209,8 @@ namespace VL.ImGui
             canvas.Save();
             try
             {
-                var us = PushTransformation(caller, SKMatrix.CreateScale(ImGuiConversion.FromImGuiScaling, ImGuiConversion.FromImGuiScaling));
+                var us = PushTransformation(caller, SKMatrix.CreateScale(1f / (_context.DIPScaling * 100f), 1f / (_context.DIPScaling * 100f)));
                     canvas.SetMatrix(us.Transformation);
-                //updateScaling(us.Transformation.ScaleY);
 
                 for (int i = 0; i < drawData.CmdListsCount; ++i)
                 {
