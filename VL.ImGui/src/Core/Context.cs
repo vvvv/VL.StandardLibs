@@ -119,6 +119,10 @@ namespace VL.ImGui
             using (MakeCurrent())
             {
                 unsafe { _unscaledStyle = *ImGui.GetStyle().NativePtr; }
+
+                // The key notifications of VL give the Command key of macOS as Ctrl; ImGui built for Apple expects it as Super (ConfigMacOSXBehaviors), so Cmd+A typed
+                // nothing and Ctrl+A moved to the start of the line in a text field
+                ImGui.GetIO().ConfigMacOSXBehaviors = false;
             }
         }
 
