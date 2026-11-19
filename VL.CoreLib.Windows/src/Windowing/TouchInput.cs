@@ -11,13 +11,13 @@ using static Windows.Win32.PInvoke;
 using static Windows.Win32.UI.WindowsAndMessaging.POINTER_INPUT_TYPE;
 using static Windows.Win32.UI.Input.Pointer.POINTER_FLAGS;
 
-namespace VL.Skia;
+namespace VL.Core.Windows;
 
 /// <summary>
-/// Processes the pointer/touch messages of a control and generates TouchNotifications.
+/// Turns the pointer messages of touch input (WM_POINTER*) of a Windows Forms control into <see cref="TouchNotification"/>s: one instance per control, called from <c>WndProc</c>.
 /// Every TouchDown is followed by exactly one TouchUp and nothing after it: a contact which is lost instead of lifted ends with a canceled one.
 /// </summary>
-internal sealed class TouchMessageProcessor
+public sealed class TouchMessageProcessor
 {
     // The last notification of every contact that is down
     private readonly Dictionary<uint, TouchNotification> contacts = new();

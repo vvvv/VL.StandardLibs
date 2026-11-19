@@ -21,6 +21,7 @@ using VL.Lib.IO;
 using VL.Lib.IO.Notifications;
 using VL.Lib.Reactive;
 using VL.UI.Core;
+using TouchMessageProcessor = sw::VL.Core.Windows.TouchMessageProcessor;
 using Win32CustomTitleBar = sw::VL.Core.Windows.Win32CustomTitleBar;
 
 namespace VL.Skia
