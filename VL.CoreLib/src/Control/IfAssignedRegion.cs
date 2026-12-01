@@ -10,7 +10,7 @@ using VL.Lib.Control;
 [assembly: ImportType(
     typeof(IfAssignedRegion<>),
     Name = "IfAssigned",
-    Category = "Control.Advanced"
+    Category = "Control"
 )]
 
 namespace VL.Lib.Control
