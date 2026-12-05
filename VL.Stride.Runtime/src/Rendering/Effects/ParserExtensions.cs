@@ -204,6 +204,9 @@ namespace VL.Stride.Rendering
             if (type == typeof(Vector4))
                 return (T)(object)new Vector4(m.ParseArg<float>(0), m.ParseArg<float>(1), m.ParseArg<float>(2), m.ParseArg<float>(3));
 
+            if (type == typeof(Color4))
+                return (T)(object)new Color4(m.ParseArg<float>(0), m.ParseArg<float>(1), m.ParseArg<float>(2), m.ParseArg<float>(3));
+
             if (type == typeof(Int2))
                 return (T)(object)new Int2(m.ParseArg<int>(0), m.ParseArg<int>(1));
             if (type == typeof(Int3))

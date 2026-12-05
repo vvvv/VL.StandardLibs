@@ -101,6 +101,9 @@ namespace VL.Stride.Rendering
                     case TypeName n when n.Name.Text == "float3":
                         yield return ParameterKeys.NewValue(v.GetDefault<Vector3>(), keyName);
                         break;
+                    case TypeName n when n.Name.Text == "float4" && v.Attributes.OfType<AttributeDeclaration>().Any(a => a.Name == ShaderMetadata.ColorAttributeName):
+                        yield return ParameterKeys.NewValue(v.GetDefault<Color4>(), keyName);
+                        break;
                     case TypeName n when n.Name.Text == "float4":
                         yield return ParameterKeys.NewValue(v.GetDefault<Vector4>(), keyName);
                         break;
