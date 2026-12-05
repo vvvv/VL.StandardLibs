@@ -4,7 +4,11 @@
 [Summary("")]
 shader ShaderFXTemplate_ShaderFX : ComputeFloat4
 {
-    float4 MyColor;
+    // In cbuffer PerMaterial the value also arrives when the node is used in a material
+    cbuffer PerMaterial
+    {
+        float4 MyColor;
+    }
 
     override float4 Compute()
     {

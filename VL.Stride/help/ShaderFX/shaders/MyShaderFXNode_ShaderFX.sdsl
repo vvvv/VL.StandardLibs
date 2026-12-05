@@ -2,7 +2,8 @@ shader MyShaderFXNode_ShaderFX : ComputeColor
 {
     compose ComputeColor ShaderInput;
 
-    cbuffer PerMaterial //when used in materials
+    // In a material only variables in "cbuffer PerMaterial" (textures and samplers: "rgroup PerMaterial") reach the GPU, everywhere else every variable works
+    cbuffer PerMaterial
     {
         stage float ScalarInput; //just for reference, it is often easier to create a ComputeFloat shader input and connect a ValueIn or ValueMap node
     }
