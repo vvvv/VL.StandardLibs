@@ -24,6 +24,7 @@ using System.Runtime.InteropServices;
 [assembly: InternalsVisibleTo("VL.Skia")]
 [assembly: InternalsVisibleTo("VL.ImGui")]
 [assembly: InternalsVisibleTo("VL.Stride.Runtime")]
+[assembly: InternalsVisibleTo("VL.Stride.Runtime.Tests")]
 [assembly: InternalsVisibleTo("VL.Serialization.FSPickler")]
 [assembly: InternalsVisibleTo("vvvv")]
 

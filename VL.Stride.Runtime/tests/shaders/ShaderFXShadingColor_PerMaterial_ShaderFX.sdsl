@@ -1,0 +1,14 @@
+﻿// A shader shaped like Sprite_ShaderFX of VL.Addons.Stride: a color used by a stage override of the entry point Shading, in cbuffer PerMaterial
+shader ShaderFXShadingColor_PerMaterial_ShaderFX : ShadingBase
+{
+    cbuffer PerMaterial
+    {
+        [Color]
+        float4 MyShadingColor = float4(1, 0, 0, 1);
+    }
+
+    stage override float4 Shading()
+    {
+        return base.Shading() * MyShadingColor;
+    }
+};

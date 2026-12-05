@@ -1,0 +1,17 @@
+﻿// Like ShaderFXExtension_PerMaterial, with a composition input
+shader ShaderFXExtensionCompose_PerMaterial_ShaderFX : ShaderBase
+{
+    compose ComputeFloat4 Left;
+
+    cbuffer PerMaterial
+    {
+        float4 MyColor;
+        int MyInt;
+    }
+
+    stage override void PSMain()
+    {
+        base.PSMain();
+        streams.ColorTarget += Left.Compute() + MyColor * MyInt;
+    }
+};

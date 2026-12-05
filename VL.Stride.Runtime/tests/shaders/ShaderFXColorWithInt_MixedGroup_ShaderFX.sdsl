@@ -1,0 +1,15 @@
+﻿// One variable in the group of the material (cbuffer PerMaterial), one outside
+shader ShaderFXColorWithInt_MixedGroup_ShaderFX : ComputeColor
+{
+    cbuffer PerMaterial
+    {
+        float4 MyColor;
+    }
+
+    int MyInt;
+
+    override float4 Compute()
+    {
+        return MyColor + float4(MyInt * 0.125, 0, 0, 0);
+    }
+};

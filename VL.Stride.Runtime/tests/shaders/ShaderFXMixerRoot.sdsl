@@ -1,0 +1,13 @@
+﻿// Stands for the shader a graph ends up in: the ShaderFX shaders are compositions of it (see Stride_AppendsCompositionPathToKeysOfNonStageVariables)
+shader ShaderFXMixerRoot
+{
+    stage stream float4 Position : POSITION;
+    stage stream float4 ShadingPosition : SV_Position;
+    stage stream float4 ColorTarget : SV_Target0;
+
+    compose ComputeFloat4 A;
+    compose ComputeFloat4 B;
+
+    stage void VSMain() { streams.ShadingPosition = streams.Position; }
+    stage void PSMain() { streams.ColorTarget = A.Compute() + B.Compute(); }
+};

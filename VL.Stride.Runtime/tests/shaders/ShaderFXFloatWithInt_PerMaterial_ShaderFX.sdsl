@@ -1,0 +1,14 @@
+﻿// A scalar value for materials (SetVar<float> in the patch), variables in cbuffer PerMaterial
+shader ShaderFXFloatWithInt_PerMaterial_ShaderFX : ComputeFloat
+{
+    cbuffer PerMaterial
+    {
+        float MyFloat;
+        int MyInt;
+    }
+
+    override float Compute()
+    {
+        return MyFloat + MyInt * 0.125;
+    }
+};

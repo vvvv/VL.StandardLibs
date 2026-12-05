@@ -1,0 +1,17 @@
+﻿// An enum and a color in cbuffer PerMaterial: the color is returned, the enum adds a red part
+shader ShaderFXColorEnumTint_PerMaterial_ShaderFX : ComputeColor
+{
+    cbuffer PerMaterial
+    {
+        [EnumType("VL.Stride.Effects.TextureFX.ResizeInterpolationType")]
+        int MyEnum;
+
+        [Color]
+        float4 MyTint;
+    }
+
+    override float4 Compute()
+    {
+        return MyTint + float4(MyEnum * 0.125, 0, 0, 0);
+    }
+};

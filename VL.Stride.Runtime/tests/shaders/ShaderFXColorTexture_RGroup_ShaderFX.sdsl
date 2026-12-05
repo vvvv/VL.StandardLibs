@@ -1,0 +1,14 @@
+﻿// Texture and sampler in rgroup PerMaterial, sampled at the center
+shader ShaderFXColorTexture_RGroup_ShaderFX : ComputeColor
+{
+    rgroup PerMaterial
+    {
+        Texture2D MyTexture;
+        SamplerState MySampler;
+    }
+
+    override float4 Compute()
+    {
+        return MyTexture.Sample(MySampler, float2(0.5, 0.5));
+    }
+};

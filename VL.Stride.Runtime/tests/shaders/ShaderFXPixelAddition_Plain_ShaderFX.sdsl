@@ -1,0 +1,11 @@
+﻿// A material surface of the pixel stage: PixelAddition of a material, plain variables
+shader ShaderFXPixelAddition_Plain_ShaderFX : IMaterialSurfacePixel
+{
+    float4 MyColor;
+    int MyInt;
+
+    override void Compute()
+    {
+        streams.matDiffuse += MyColor * MyInt;
+    }
+};

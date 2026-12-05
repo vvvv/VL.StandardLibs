@@ -1,0 +1,13 @@
+﻿// A color value with its variable in cbuffer PerMaterial, which the material render feature uploads
+shader ShaderFXColor_PerMaterial_ShaderFX : ComputeColor
+{
+    cbuffer PerMaterial
+    {
+        float4 MyColor;
+    }
+
+    override float4 Compute()
+    {
+        return MyColor;
+    }
+};

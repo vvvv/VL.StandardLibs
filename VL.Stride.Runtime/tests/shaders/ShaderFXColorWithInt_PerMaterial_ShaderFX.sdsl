@@ -1,0 +1,14 @@
+﻿// A color value for materials: the variables are in cbuffer PerMaterial, the group the renderer of materials uploads. The int adds to red so that a render shows it
+shader ShaderFXColorWithInt_PerMaterial_ShaderFX : ComputeColor
+{
+    cbuffer PerMaterial
+    {
+        float4 MyColor;
+        int MyInt;
+    }
+
+    override float4 Compute()
+    {
+        return MyColor + float4(MyInt * 0.125, 0, 0, 0);
+    }
+};

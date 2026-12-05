@@ -1,0 +1,11 @@
+﻿// A shader shaped like Sprite_ShaderFX of VL.Addons.Stride: a color which is not stage, used by a stage override of the entry point Shading
+shader ShaderFXShadingColor_Plain_ShaderFX : ShadingBase
+{
+    [Color]
+    float4 MyShadingColor = float4(1, 0, 0, 1);
+
+    stage override float4 Shading()
+    {
+        return base.Shading() * MyShadingColor;
+    }
+};

@@ -10,6 +10,7 @@ using VL.Lib.Basics.Resources;
 
 [assembly: InternalsVisibleTo("VL.Stride")]
 [assembly: InternalsVisibleTo("VL.Stride.Windows")]
+[assembly: InternalsVisibleTo("VL.Stride.Runtime.Tests")]
 
 namespace VL.Stride
 {

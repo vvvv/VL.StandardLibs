@@ -1,0 +1,12 @@
+﻿// A ShaderFX shader which is no value: used as MaterialExtension it is mixed into the root of the effect. Plain variables
+shader ShaderFXExtension_Plain_ShaderFX : ShaderBase
+{
+    float4 MyColor;
+    int MyInt;
+
+    stage override void PSMain()
+    {
+        base.PSMain();
+        streams.ColorTarget += MyColor * MyInt;
+    }
+};

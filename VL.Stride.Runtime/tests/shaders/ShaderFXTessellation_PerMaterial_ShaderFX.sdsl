@@ -1,0 +1,15 @@
+﻿// A ShaderFX shader which replaces the tessellation shader of a material (TessellationExtension, TessellationShader), variables in cbuffer PerMaterial
+shader ShaderFXTessellation_PerMaterial_ShaderFX : TessellationFlat
+{
+    cbuffer PerMaterial
+    {
+        float4 MyColor;
+        int MyInt;
+    }
+
+    stage override void InterpolateBarycentric(const OutputPatch<Input, 3> input, in Constants constants, float3 f3BarycentricCoords)
+    {
+        base.InterpolateBarycentric(input, constants, f3BarycentricCoords);
+        streams.PositionWS += MyColor * MyInt;
+    }
+};

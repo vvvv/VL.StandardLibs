@@ -1,0 +1,13 @@
+﻿// An array of colors used by a stage override of the entry point Shading, in cbuffer PerMaterial: the compiled stand-alone effect has it, so it gets an array pin
+shader ShaderFXShadingColorArray_PerMaterial_ShaderFX : ShadingBase
+{
+    cbuffer PerMaterial
+    {
+        float4 MyColors[4];
+    }
+
+    stage override float4 Shading()
+    {
+        return base.Shading() * (MyColors[0] + MyColors[1] + MyColors[2] + MyColors[3]);
+    }
+};

@@ -1,0 +1,39 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>true</ImplicitUsings>
+    <RootNamespace>VL.Stride.Runtime.Tests</RootNamespace>
+    <!-- Module initializers register Stride's serialization, see VL.Stride.Runtime.csproj -->
+    <NoWarn>$(NoWarn);STRDIAG010;CA2255</NoWarn>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ProjectReference Private="true" />
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="NUnit" />
+    <PackageReference Include="NUnit3TestAdapter" />
+    <PackageReference Include="TeamCity.VSTest.TestAdapter" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\src\VL.Stride.Runtime.csproj" />
+  </ItemGroup>
+  <!-- The compiled assets (shaders of VL.Stride.Runtime and Stride) are looked up next to VL.Stride.Runtime.dll, which is the output folder of the tests -->
+  <Target Name="CopyStrideBundles" AfterTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <StrideBundle Include="$(MSBuildThisFileDirectory)..\lib\$(TargetFramework)\data\db\bundles\*.bundle" />
+    </ItemGroup>
+    <Copy SourceFiles="@(StrideBundle)" DestinationFolder="$(OutDir)data\db\bundles" SkipUnchangedFiles="true" />
+  </Target>
+  <ItemGroup>
+    <!-- Shaders of the tests, made visible to the effect system the way vvvv does it for the shaders folder of a package -->
+    <None Include="shaders\**\*.sdsl" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

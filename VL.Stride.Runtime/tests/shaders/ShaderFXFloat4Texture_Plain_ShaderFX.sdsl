@@ -1,0 +1,11 @@
+﻿// Plain texture and sampler uniforms, sampled at the center
+shader ShaderFXFloat4Texture_Plain_ShaderFX : ComputeFloat4
+{
+    Texture2D MyTexture;
+    SamplerState MySampler;
+
+    override float4 Compute()
+    {
+        return MyTexture.Sample(MySampler, float2(0.5, 0.5));
+    }
+};

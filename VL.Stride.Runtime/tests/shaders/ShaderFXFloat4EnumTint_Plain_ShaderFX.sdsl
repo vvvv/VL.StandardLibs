@@ -1,0 +1,14 @@
+﻿// An enum pin and a color pin as plain variables
+shader ShaderFXFloat4EnumTint_Plain_ShaderFX : ComputeFloat4
+{
+    [EnumType("VL.Stride.Effects.TextureFX.ResizeInterpolationType")]
+    int MyEnum;
+
+    [Color]
+    float4 MyTint;
+
+    override float4 Compute()
+    {
+        return MyTint + MyEnum;
+    }
+};

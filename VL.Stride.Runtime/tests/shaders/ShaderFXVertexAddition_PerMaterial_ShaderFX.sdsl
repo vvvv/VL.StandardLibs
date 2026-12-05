@@ -1,0 +1,14 @@
+﻿// A material surface of the vertex stage: VertexAddition of a material, variables in cbuffer PerMaterial
+shader ShaderFXVertexAddition_PerMaterial_ShaderFX : IMaterialSurfaceVertex
+{
+    cbuffer PerMaterial
+    {
+        float4 MyColor;
+        int MyInt;
+    }
+
+    override void Compute()
+    {
+        streams.Position += MyColor * MyInt;
+    }
+};

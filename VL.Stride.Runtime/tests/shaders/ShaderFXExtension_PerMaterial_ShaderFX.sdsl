@@ -1,0 +1,15 @@
+﻿// A ShaderFX shader which is no value: used as MaterialExtension it is mixed into the root of the effect. Variables in cbuffer PerMaterial
+shader ShaderFXExtension_PerMaterial_ShaderFX : ShaderBase
+{
+    cbuffer PerMaterial
+    {
+        float4 MyColor;
+        int MyInt;
+    }
+
+    stage override void PSMain()
+    {
+        base.PSMain();
+        streams.ColorTarget += MyColor * MyInt;
+    }
+};

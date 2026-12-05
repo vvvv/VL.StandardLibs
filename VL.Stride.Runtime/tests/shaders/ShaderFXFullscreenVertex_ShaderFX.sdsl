@@ -1,0 +1,11 @@
+﻿// The vertex root of a draw graph which draws a triangle covering the screen: no vertex buffer, the position comes from the vertex id
+shader ShaderFXFullscreenVertex_ShaderFX : ComputeFloat4
+{
+    stage stream uint VertexID : SV_VertexID;
+
+    override float4 Compute()
+    {
+        float2 uv = float2((streams.VertexID << 1) & 2, streams.VertexID & 2);
+        return float4(uv * 2.0 - 1.0, 0, 1);
+    }
+};

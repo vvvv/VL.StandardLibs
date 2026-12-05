@@ -1,0 +1,14 @@
+﻿// A material surface of the pixel stage: PixelAddition of a material, variables in cbuffer PerMaterial
+shader ShaderFXPixelAddition_PerMaterial_ShaderFX : IMaterialSurfacePixel
+{
+    cbuffer PerMaterial
+    {
+        float4 MyColor;
+        int MyInt;
+    }
+
+    override void Compute()
+    {
+        streams.matEmissive += MyColor * MyInt;
+    }
+};
