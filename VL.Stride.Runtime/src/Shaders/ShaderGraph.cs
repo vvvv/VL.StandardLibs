@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using VL.Core;
 using VL.Stride.Effects.ComputeFX;
 using VL.Stride.Effects.ShaderFX;
 using VL.Stride.Effects.TextureFX;
@@ -14,6 +15,7 @@ using Stride.Rendering.Images;
 using Stride.Rendering.Materials;
 using Stride.Rendering.Materials.ComputeColors;
 using Stride.Shaders;
+using Stride.Shaders.Compiler;
 using Buffer = Stride.Graphics.Buffer;
 using static VL.Stride.Shaders.ShaderFX.ShaderFXUtils;
 using System.Reactive.Disposables;
@@ -148,6 +150,7 @@ namespace VL.Stride.Shaders.ShaderFX
                 mixin.AddComposition("Root", shaderSource);
 
                 computeEffect.Parameters.Set(EffectNodeBaseKeys.EffectNodeBaseShader, mixin);
+                context.ResolveCompositionPaths(mixin);
             }
 
             return computeEffect;
@@ -168,6 +171,7 @@ namespace VL.Stride.Shaders.ShaderFX
                 mixin.AddComposition("Root", shaderSource);
 
                 effectImageShader.Parameters.Set(TextureFXGraphKeys.TextureFXRoot, mixin);
+                context.ResolveCompositionPaths(mixin);
             }
             return effectImageShader;
         }
@@ -189,6 +193,7 @@ namespace VL.Stride.Shaders.ShaderFX
                 mixin.AddComposition("PixelRoot", pixelShaderSource);
 
                 effectImageShader.Parameters.Set(ShaderFXGraphKeys.ShaderFXRoot, mixin);
+                context.ResolveCompositionPaths(mixin);
             }
             return effectImageShader;
         }
@@ -232,8 +237,123 @@ namespace VL.Stride.Shaders.ShaderFX
             {
                 Parameters = parameters
             };
-            context.Tags.Set(GraphSubscriptions, subscriptions);
+            InitializeGraphContext(context, subscriptions);
             return context;
+        }
+
+        /// <summary>
+        /// Makes the context one nodes can generate in as part of a graph: they can tie the lifetime of what they set up to <paramref name="subscriptions"/>
+        /// and register themselves with <see cref="RegisterNode"/>.
+        /// Every context a graph is generated with must be set up here.
+        /// </summary>
+        internal static void InitializeGraphContext(ShaderGeneratorContext context, CompositeDisposable subscriptions)
+        {
+            context.Tags.Set(GraphSubscriptions, subscriptions);
+            context.Tags.Set(NodeRegistryKey, new NodeRegistry());
+        }
+
+        /// <summary>
+        /// The ShaderFX nodes which generated a source in the graph of a context, one entry per generated source, with the parameter collection and
+        /// color space the source was generated for. It lives in the generator context of the graph, which can be used for several parameter
+        /// collections (one per pass of a material).
+        /// </summary>
+        internal sealed class NodeRegistry
+        {
+            /// <param name="Node">The context of the node which generated the source, null if it has none.</param>
+            /// <param name="Pins">The pins whose keys get the composition path of the source appended, subscribed by <see cref="ResolveCompositionPaths"/>.</param>
+            /// <param name="VariablesOutsideMaterialGroup">The variables with a pin which the renderer of materials doesn't upload.</param>
+            internal sealed record Entry(NodeContext Node, IReadOnlyList<ParameterPin> Pins, IReadOnlyList<string> VariablesOutsideMaterialGroup, ParameterCollection Parameters, ColorSpace ColorSpace);
+
+            // Sources are compared by value (class name), but every node generates a source of its own
+            readonly Dictionary<ShaderSource, Entry> entries = new(ReferenceEqualityComparer.Instance);
+
+            public void Add(ShaderSource source, Entry entry) => entries[source] = entry;
+
+            public IReadOnlyCollection<Entry> Entries => entries.Values;
+
+            public bool TryGet(ShaderSource source, out Entry entry) => entries.TryGetValue(source, out entry);
+        }
+
+        internal static readonly PropertyKey<NodeRegistry> NodeRegistryKey = new PropertyKey<NodeRegistry>(nameof(NodeRegistry), typeof(ShaderGraph));
+
+        /// <summary>
+        /// Called by a ShaderFX node while generating its <paramref name="source"/>. The <paramref name="pinsWithCompositionPath"/> are subscribed to the
+        /// collection of the context once the tree the source ends up in is known, see <see cref="ResolveCompositionPaths"/>. They stay without
+        /// subscription if the context doesn't belong to a graph which keeps a registry.
+        /// </summary>
+        internal static void RegisterNode(this ShaderGeneratorContext context, ShaderSource source, NodeContext node,
+            IReadOnlyList<ParameterPin> pinsWithCompositionPath, IReadOnlyList<string> variablesOutsideMaterialGroup)
+        {
+            if (context.Tags.TryGetValue(NodeRegistryKey, out var registry))
+                registry.Add(source, new NodeRegistry.Entry(node, pinsWithCompositionPath, variablesOutsideMaterialGroup, context.Parameters, context.ColorSpace));
+        }
+
+        /// <summary>
+        /// The nodes which registered with <see cref="RegisterNode"/>. If there are none there is nothing to resolve and the tree of the effect
+        /// doesn't have to be generated.
+        /// </summary>
+        internal static IReadOnlyCollection<NodeRegistry.Entry> GetRegisteredNodes(this ShaderGeneratorContext context)
+        {
+            return context.Tags.TryGetValue(NodeRegistryKey, out var registry) ? registry.Entries : [];
+        }
+
+        /// <summary>
+        /// Walks the <paramref name="root"/> of an effect's tree and subscribes the pins registered with <see cref="RegisterNode"/> for every
+        /// place their source has in it, with the key of that place, to the parameter collection the source was generated for. The path is built like Stride's
+        /// mixer does it (see StrideShaderMixer.LinkVariables): a composition <c>name</c> of a parent with the path <c>c</c> gives the child the path
+        /// <c>.name + c</c>, element <c>i</c> of an array composition <c>.name[i] + c</c>.
+        /// Sources which are not in the tree stay without subscription.
+        /// </summary>
+        /// <param name="context">The context the graph was generated with, see <see cref="InitializeGraphContext"/>.</param>
+        /// <param name="root">The tree of the effect, or the part of it the graph is the root of.</param>
+        internal static void ResolveCompositionPaths(this ShaderGeneratorContext context, ShaderSource root)
+        {
+            if (context.Tags.TryGetValue(NodeRegistryKey, out var registry) && context.TryGetSubscriptions(out var subscriptions))
+                ResolveCompositionPaths(registry, subscriptions, root, "");
+        }
+
+        static void ResolveCompositionPaths(NodeRegistry registry, CompositeDisposable subscriptions, ShaderSource source, string path)
+        {
+            if (registry.TryGet(source, out var entry))
+            {
+                foreach (var pin in entry.Pins)
+                    subscriptions.Add(pin.SubscribeTo(entry.Parameters, entry.ColorSpace, path));
+            }
+
+            if (source is ShaderMixinSource mixin)
+            {
+                // The mixins of a mixin source share its path
+                foreach (var m in mixin.Mixins)
+                    ResolveCompositionPaths(registry, subscriptions, m, path);
+
+                foreach (var (name, composition) in mixin.Compositions)
+                {
+                    if (composition is ShaderArraySource array)
+                    {
+                        for (int i = 0; i < array.Values.Count; i++)
+                            ResolveCompositionPaths(registry, subscriptions, array.Values[i], $".{name}[{i}]{path}");
+                    }
+                    else
+                    {
+                        ResolveCompositionPaths(registry, subscriptions, composition, $".{name}{path}");
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// The mixin tree of an effect for the permutation parameters of the collection, generated like the effect system does before it compiles.
+        /// It contains the shader sources of the collection by reference, at the place where Stride's mixer links their variables.
+        /// </summary>
+        internal static ShaderMixinSource GenerateEffectMixin(string effectName, ParameterCollection parameters)
+        {
+            var compilerParameters = new CompilerParameters();
+            foreach (var info in parameters.ParameterKeyInfos)
+            {
+                if (info.Key.Type == ParameterKeyType.Permutation)
+                    compilerParameters.SetObject(info.Key, parameters.GetObject(info.Key));
+            }
+            return ShaderMixinManager.Generate(effectName, compilerParameters);
         }
 
         public static bool TryGetSubscriptions(this ShaderGeneratorContext context, out CompositeDisposable subscriptions)

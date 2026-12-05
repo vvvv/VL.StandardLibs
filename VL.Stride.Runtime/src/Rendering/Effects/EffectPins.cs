@@ -78,6 +78,18 @@ namespace VL.Stride.Rendering
         public readonly int Count;
         public readonly bool IsPermutationKey;
 
+        /// <summary>
+        /// Whether Stride appends the composition path of the shader instance to the key of the variable (a variable of a ShaderFX shader which is not <c>stage</c>).
+        /// The pin is then subscribed by <see cref="ShaderGraph.ResolveCompositionPaths"/>, once the place of the shader in the effect is known.
+        /// </summary>
+        public bool KeyGetsCompositionPath { get; set; }
+
+        /// <summary>
+        /// Whether the variable is declared by the shader itself outside of the group of the material (<c>cbuffer PerMaterial</c> for values, <c>rgroup PerMaterial</c> for resources).
+        /// Everything else ends up in <c>Globals</c> or the group <c>PerFrame</c> of the effect, which the mesh renderer never fills from the material.
+        /// </summary>
+        public bool OutsideMaterialGroup { get; set; }
+
         // This value gets passed to the live pin - for example SetVar<Vector4> (and not just the plain vector)
         public readonly object RuntimeDefaultValue;
 
@@ -218,16 +230,23 @@ namespace VL.Stride.Rendering
     abstract class ParameterPin
     {
         internal abstract void SubscribeTo(ShaderGeneratorContext c);
+
+        /// <summary>
+        /// Subscribes the collection with the key of the pin extended by the composition path of the shader instance the pin belongs to (like ".Value.Computes[0].Root").
+        /// </summary>
+        internal abstract IDisposable SubscribeTo(ParameterCollection parameters, ColorSpace colorSpace, string compositionPath);
     }
 
     abstract class ParameterPin<T, TKey> : ParameterPin, IVLPin<T>
         where TKey : ParameterKey
     {
         private readonly ParameterUpdater<T, TKey> updater;
+        private readonly TKey key;
 
-        protected ParameterPin(ParameterUpdater<T, TKey> updater, T value)
+        protected ParameterPin(ParameterUpdater<T, TKey> updater, TKey key, T value)
         {
             this.updater = updater;
+            this.key = key;
             this.updater.Value = value;
         }
 
@@ -247,26 +266,38 @@ namespace VL.Stride.Rendering
         {
             updater.Track(c);
         }
+
+        internal override sealed IDisposable SubscribeTo(ParameterCollection parameters, ColorSpace colorSpace, string compositionPath)
+        {
+            // Keys are compared by name, so a key with the full name reaches the variable
+            return updater.Subscribe(parameters, colorSpace, CreateKey(key.Name + compositionPath));
+        }
+
+        protected abstract TKey CreateKey(string name);
     }
 
     sealed class PermutationParameterPin<T> : ParameterPin<T, PermutationParameterKey<T>>
     {
         public PermutationParameterPin(ParameterCollection parameters, PermutationParameterKey<T> key, T value)
-            : base(new PermutationParameterUpdater<T>(parameters, key), value)
+            : base(new PermutationParameterUpdater<T>(parameters, key), key, value)
         {
         }
+
+        protected override PermutationParameterKey<T> CreateKey(string name) => new PermutationParameterKey<T>(name);
     }
 
     sealed class ValueParameterPin<T> : ParameterPin<T, ValueParameterKey<T>>
         where T : struct
     {
         public ValueParameterPin(ParameterCollection parameters, ValueParameterKey<T> key, T value)
-            : base(new ValueParameterUpdater<T>(parameters, key), value)
+            : base(new ValueParameterUpdater<T>(parameters, key), key, value)
         {
         }
+
+        protected override ValueParameterKey<T> CreateKey(string name) => ParameterKeys.NewValue<T>(default, name);
     }
 
-    sealed class EnumParameterPin<T, TEnum> : IVLPin<TEnum> 
+    sealed class EnumParameterPin<T, TEnum> : ParameterPin, IVLPin<TEnum> 
         where T : unmanaged 
         where TEnum : unmanaged
     {
@@ -292,9 +323,13 @@ namespace VL.Stride.Rendering
             get => Value;
             set => Value = (TEnum)value;
         }
+
+        internal override void SubscribeTo(ShaderGeneratorContext c) => pin.SubscribeTo(c);
+
+        internal override IDisposable SubscribeTo(ParameterCollection parameters, ColorSpace colorSpace, string compositionPath) => pin.SubscribeTo(parameters, colorSpace, compositionPath);
     }
 
-    sealed class ColorParameterPin : IVLPin<Color4>
+    sealed class ColorParameterPin : ParameterPin, IVLPin<Color4>
     {
         private readonly ValueParameterPin<Color4> pin;
 
@@ -317,24 +352,32 @@ namespace VL.Stride.Rendering
             get => Value;
             set => Value = (Color4)value;
         }
+
+        internal override void SubscribeTo(ShaderGeneratorContext c) => pin.SubscribeTo(c);
+
+        internal override IDisposable SubscribeTo(ParameterCollection parameters, ColorSpace colorSpace, string compositionPath) => pin.SubscribeTo(parameters, colorSpace, compositionPath);
     }
 
     sealed class ArrayValueParameterPin<T> : ParameterPin<T[], ValueParameterKey<T>>
         where T : struct
     {
         public ArrayValueParameterPin(ParameterCollection parameters, ValueParameterKey<T> key, T[] value) 
-            : base(new ArrayParameterUpdater<T>(parameters, key), value)
+            : base(new ArrayParameterUpdater<T>(parameters, key), key, value)
         {
         }
+
+        protected override ValueParameterKey<T> CreateKey(string name) => ParameterKeys.NewValue<T>(default, name);
     }
 
     sealed class ResourceParameterPin<T> : ParameterPin<T, ObjectParameterKey<T>>
         where T : class
     {
         public ResourceParameterPin(ParameterCollection parameters, ObjectParameterKey<T> key)
-            : base(new ObjectParameterUpdater<T>(parameters, key), default)
+            : base(new ObjectParameterUpdater<T>(parameters, key), key, default)
         {
         }
+
+        protected override ObjectParameterKey<T> CreateKey(string name) => new ObjectParameterKey<T>(name);
     }
 
     abstract class ShaderFXPin : ParameterPin
@@ -370,6 +413,11 @@ namespace VL.Stride.Rendering
         {
             // We're part of the shader graph -> GetShaderSource takes care of writing the immutable shader source to the parameters
             // Should the shader source change a new graph will be generated (ShaderSourceChanged == true)
+        }
+
+        internal override sealed IDisposable SubscribeTo(ParameterCollection parameters, ColorSpace colorSpace, string compositionPath)
+        {
+            return System.Reactive.Disposables.Disposable.Empty;
         }
     }
 

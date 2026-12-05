@@ -50,7 +50,7 @@ namespace VL.Stride.Rendering
             return false;
         }
 
-        static (EffectInstance effect, ImmutableArray<Message> messages, ShaderMixinSource shaderMixinSource) CreateEffectInstance(string effectName, string shaderName,
+        internal static (EffectInstance effect, ImmutableArray<Message> messages, ShaderMixinSource shaderMixinSource) CreateEffectInstance(string effectName, string shaderName,
             ShaderMetadata shaderMetadata, IServiceRegistry serviceRegistry, GraphicsDevice graphicsDevice, ParameterCollection parameterCollection = null, EffectBytecode effectBytecode = null)
         {
             var messages = ImmutableArray<Message>.Empty;
@@ -77,7 +77,7 @@ namespace VL.Stride.Rendering
             return (effect, messages, shaderMixinSource);
         }
 
-        static IEnumerable<ParameterKeyInfo> GetParameters(EffectInstance effectInstance)
+        internal static IEnumerable<ParameterKeyInfo> GetParameters(EffectInstance effectInstance)
         {
             var byteCode = effectInstance.Effect?.Bytecode;
             if (byteCode is null)
@@ -113,7 +113,7 @@ namespace VL.Stride.Rendering
             }
         }
 
-        private static ParameterCollection BuildBaseMixin(string shaderName, ShaderMetadata shaderMetadata, GraphicsDevice graphicsDevice, out ShaderMixinSource effectInstanceMixin, ParameterCollection parameters = null)
+        internal static ParameterCollection BuildBaseMixin(string shaderName, ShaderMetadata shaderMetadata, GraphicsDevice graphicsDevice, out ShaderMixinSource effectInstanceMixin, ParameterCollection parameters = null)
         {
             effectInstanceMixin = new ShaderMixinSource();
             effectInstanceMixin.Mixins.Add(new ShaderClassSource(shaderName));
@@ -145,7 +145,7 @@ namespace VL.Stride.Rendering
         static MaterialComputeColorKeys baseKeys = new MaterialComputeColorKeys(MaterialKeys.DiffuseMap, MaterialKeys.DiffuseValue, Color.White);
 
         // check composition pins
-        private static bool UpdateCompositions(IReadOnlyList<ShaderFXPin> compositionPins, GraphicsDevice graphicsDevice, ParameterCollection parameters, ShaderMixinSource mixin, CompositeDisposable subscriptions)
+        internal static bool UpdateCompositions(IReadOnlyList<ShaderFXPin> compositionPins, GraphicsDevice graphicsDevice, ParameterCollection parameters, ShaderMixinSource mixin, CompositeDisposable subscriptions)
         {
             var anyChanged = false;
             for (int i = 0; i < compositionPins.Count; i++)
@@ -169,6 +169,7 @@ namespace VL.Stride.Rendering
                     cp.GenerateAndSetShaderSource(context, baseKeys, updatedMixin);
                 }
                 parameters.Set(EffectNodeBaseKeys.EffectNodeBaseShader, updatedMixin);
+                context.ResolveCompositionPaths(updatedMixin);
 
                 return true;
             }
