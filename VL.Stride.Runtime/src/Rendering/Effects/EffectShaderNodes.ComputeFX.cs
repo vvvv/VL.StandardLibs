@@ -34,6 +34,7 @@ namespace VL.Stride.Rendering
 
                     var (_effect, _messages, shaderMixinSource) = 
                         CreateEffectInstance("ComputeFXEffect", shaderName, shaderMetadata, serviceRegistry, graphicsDevice, _parameters);
+                    _messages = _messages.AddRange(ShaderCollisions.GetMessages(serviceRegistry, shaderMetadata, shaderName));
 
                     var _dispatcherInput = new PinDescription<IComputeEffectDispatcher>("Dispatcher");
                     var _threadNumbersInput = new PinDescription<Int3>("Thread Group Size", Int3.One);

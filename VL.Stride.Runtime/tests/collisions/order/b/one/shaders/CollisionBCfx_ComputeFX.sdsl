@@ -1,0 +1,12 @@
+﻿// Shader of the collision tests, the same file name exists in the other folder of the pair (one)
+shader CollisionBCfx_ComputeFX : ComputeShaderBase
+{
+    float MyoneIncrement = 0.01;
+    RWBuffer<float> Values;
+
+    override void Compute()
+    {
+        uint index = streams.DispatchThreadId.x;
+        Values[index] += MyoneIncrement;
+    }
+};

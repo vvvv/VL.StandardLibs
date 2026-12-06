@@ -33,6 +33,7 @@ namespace VL.Stride.Rendering
                     var outputType = shaderMetadata.GetShaderFXOutputType(out var innerType);
                     var (_effect, _messages, _) = 
                         CreateEffectInstance("ShaderFXEffect", shaderName, shaderMetadata, serviceRegistry, graphicsDevice);
+                    _messages = _messages.AddRange(ShaderCollisions.GetMessages(serviceRegistry, shaderMetadata, shaderName));
 
                     var _inputs = CreateShaderFXPinDescriptions(GetParameters(_effect), shaderMetadata);
                     var _outputs = new List<IVLPinDescription>() { buildContext.Pin("Output", outputType) };

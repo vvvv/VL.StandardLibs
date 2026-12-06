@@ -211,7 +211,7 @@ namespace VL.Stride.Rendering
                 if (shadersPath is null)
                     return null;
 
-                return NodeBuilding.WatchDir(shadersPath)
+                var fileChanges = NodeBuilding.WatchDir(shadersPath)
                     .Select(e => Path.GetFileNameWithoutExtension(e.Name)!)
                     .Where(n => n != null && watchNames.Contains(n))
                     .Do(n =>
@@ -221,7 +221,11 @@ namespace VL.Stride.Rendering
                         {
                             EffectUtils.ResetParserCache(watchName);
                         }
-                    });
+                    })
+                    .Select(n => (object)n);
+
+                // Also when another folder with a file of one of these names becomes visible: the warning about the collision lives in the description
+                return fileChanges.Merge(ShaderCollisions.GetChanges(serviceRegistry, shaderMetadata, shaderName, path));
             }
         }
 

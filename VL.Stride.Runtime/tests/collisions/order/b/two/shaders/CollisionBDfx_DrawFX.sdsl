@@ -1,0 +1,16 @@
+﻿// Shader of the collision tests, the same file name exists in the other folder of the pair (two)
+shader CollisionBDfx_DrawFX : VS_PS_Base
+{
+    float4 MytwoColor = float4(1, 0, 0, 1);
+
+    override stage void VSMain()
+    {
+        streams.ShadingPosition = mul(streams.Position, WorldViewProjection);
+    }
+
+    override stage void PSMain()
+    {
+        streams.Depth = 1;
+        streams.ColorTarget = MytwoColor;
+    }
+};

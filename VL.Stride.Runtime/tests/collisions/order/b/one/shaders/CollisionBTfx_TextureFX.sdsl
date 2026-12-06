@@ -1,0 +1,10 @@
+﻿// Shader of the collision tests, the same file name exists in the other folder of the pair (one)
+shader CollisionBTfx_TextureFX : TextureFX
+{
+    float4 MyoneTint = float4(1, 1, 1, 1);
+
+    stage override float4 Shading()
+    {
+        return Texture0.Sample(Sampler, streams.TexCoord) * MyoneTint;
+    }
+};

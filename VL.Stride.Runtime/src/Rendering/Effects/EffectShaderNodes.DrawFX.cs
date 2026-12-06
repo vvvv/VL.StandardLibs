@@ -50,8 +50,9 @@ namespace VL.Stride.Rendering
             IServiceRegistry? serviceRegistry, GraphicsDevice graphicsDevice, NodeBuilding.NodeDescriptionBuildContext buildContext,
             EffectBytecode? effectBytecode)
         {
-            var (effectInstance, messages, shaderMixinSource) = 
+            var (effectInstance, messages, shaderMixinSource) =
                 CreateEffectInstance("DrawFXEffect", shaderName, shaderMetadata, serviceRegistry, graphicsDevice, effectBytecode: effectBytecode);
+            messages = messages.AddRange(ShaderCollisions.GetMessages(serviceRegistry, shaderMetadata, shaderName));
 
             var _inputs = new List<IVLPinDescription>();
             var _outputs = new List<IVLPinDescription>() { buildContext.Pin("Output", typeof(IEffect)) };

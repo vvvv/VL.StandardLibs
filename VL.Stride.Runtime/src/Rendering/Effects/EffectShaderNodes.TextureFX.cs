@@ -36,6 +36,7 @@ namespace VL.Stride.Rendering
                 {
                     var (_effect, _messages, shaderMixinSource) = 
                         CreateEffectInstance("TextureFXEffect", shaderName, shaderMetadata, serviceRegistry, graphicsDevice);
+                    _messages = _messages.AddRange(ShaderCollisions.GetMessages(serviceRegistry, shaderMetadata, shaderName));
 
                     var _inputs = new List<IVLPinDescription>();
                     var _outputs = new List<IVLPinDescription>() { buildContext.Pin("Output", typeof(ImageEffectShader)) };
