@@ -201,8 +201,8 @@ namespace VL.Stride.Rendering
                 {
 
 
-                    var newComputeNode = new ShaderFXNode<TInner>(
-                        getShaderSource: (c, k) =>
+                    Func<ShaderGeneratorContext, MaterialComputeColorKeys, ShaderClassCode> getShaderSource =
+                        (c, k) =>
                         {
                             var source = new ShaderClassSource(nodeState.ShaderName);
 
@@ -213,9 +213,9 @@ namespace VL.Stride.Rendering
                             c.RegisterNode(source, nodeState.NodeContext, nodeState.PinsWithCompositionPath, nodeState.VariablesOutsideMaterialGroup);
 
                             return source;
-                        },
-                        inputs: compositionPins);
+                        };
 
+                    var newComputeNode = CreateComputeNode<T, TInner>(getShaderSource, compositionPins);
                     nodeState.CurrentComputeNode = newComputeNode;
 
                     if (typeof(TInner) == typeof(VoidOrUnknown))
@@ -228,6 +228,19 @@ namespace VL.Stride.Rendering
             };
 
             return getOutput;
+        }
+
+        /// <summary>
+        /// The compute node of the shader. A shader which derives from a shader interface (see <see cref="ShaderInterfaceAttribute"/>) outputs
+        /// a node which implements the C# interface of it, so that it fits the pins of that type.
+        /// </summary>
+        static ShaderFXNode<TInner> CreateComputeNode<T, TInner>(Func<ShaderGeneratorContext, MaterialComputeColorKeys, ShaderClassCode> getShaderSource, IList<ShaderFXPin> inputs)
+        {
+            // TODO: generate such classes from the interface and the ShaderInterfaceAttribute
+            if (typeof(T) == typeof(ISdf))
+                return (ShaderFXNode<TInner>)(object)new SdfShaderFXNode(getShaderSource, inputs);
+
+            return new ShaderFXNode<TInner>(getShaderSource, inputs);
         }
 
         internal class ShaderFXNodeState
@@ -282,5 +295,14 @@ namespace VL.Stride.Rendering
         }
 
         public IList<ShaderFXPin> InputPins { get; }
+    }
+
+    /// <summary>The compute node of a shader which derives from the shader interface <c>ISdf</c>.</summary>
+    class SdfShaderFXNode : ShaderFXNode<VoidOrUnknown>, ISdf
+    {
+        public SdfShaderFXNode(Func<ShaderGeneratorContext, MaterialComputeColorKeys, ShaderClassCode> getShaderSource, IList<ShaderFXPin> inputs)
+            : base(getShaderSource, inputs)
+        {
+        }
     }
 }
