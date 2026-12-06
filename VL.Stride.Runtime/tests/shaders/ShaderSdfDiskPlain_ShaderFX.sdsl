@@ -1,0 +1,11 @@
+﻿// The disk of the help patch with plain uniforms
+shader ShaderSdfDiskPlain_ShaderFX : ISdf
+{
+    float2 center = float2(0, 0);
+    float radius = 1.0f;
+
+    override float Distance(float2 position)
+    {
+        return length(position - center) - radius;
+    }
+};

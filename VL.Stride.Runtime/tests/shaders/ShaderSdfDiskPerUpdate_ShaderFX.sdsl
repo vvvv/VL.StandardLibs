@@ -1,0 +1,14 @@
+﻿// The disk of the help patch, the variables in cbuffer PerUpdate
+shader ShaderSdfDiskPerUpdate_ShaderFX : ISdf
+{
+    cbuffer PerUpdate
+    {
+        float2 center = float2(0, 0);
+        float radius = 1.0f;
+    }
+
+    override float Distance(float2 position)
+    {
+        return length(position - center) - radius;
+    }
+};

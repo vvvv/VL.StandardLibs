@@ -1,0 +1,13 @@
+﻿// A TextureFX shader which draws an ISdf shader: white inside, black outside (see ShaderInterfaceTests)
+shader ShaderSdfHost_TextureFX : TextureFX
+{
+    compose ISdf Shape;
+
+    stage override float4 Shading()
+    {
+        float2 position = float2(streams.TexCoord.x * 2 - 1, streams.TexCoord.y * 2 - 1);
+        if (Shape.Distance(position) <= 0)
+            return float4(1, 1, 1, 1);
+        return float4(0, 0, 0, 1);
+    }
+};
