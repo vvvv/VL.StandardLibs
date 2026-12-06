@@ -34,6 +34,18 @@ namespace VL.Stride.Rendering
             return null;
         }
 
+        /// <summary>
+        /// The provider to read the shaders of a folder with: the files of the folder first, then everything the effect system sees.
+        /// Without it a shader of the folder is read from whichever visible folder has a file of that name first.
+        /// </summary>
+        internal static IVirtualFileProvider GetFileProviderPreferring(this EffectSystem effectSystem, string path)
+        {
+            var own = path is null ? null : effectSystem.GetFileProviderForSpecificPath(path);
+            if (own is null)
+                return effectSystem.FileProvider;
+            return new AggregateFileProvider(own, effectSystem.FileProvider);
+        }
+
         sealed class ShaderFileProvider : AggregateFileProvider
         {
             private readonly Dictionary<string, FileSystemProvider> fileProviders = new(StringComparer.OrdinalIgnoreCase);

@@ -115,7 +115,9 @@ namespace VL.Stride.Rendering
 
             // Traverse either the "shaders" folder in the database or in the given path (if present)
             IVirtualFileProvider? fileProvider = default;
-            var dbFileProvider = effectSystem.FileProvider; //should include current path
+            // The shaders of a folder are read from that folder, even if another visible folder has files of the same names.
+            // Everything else (base shaders of other folders, the database) is found in what the effect system sees.
+            var shaderReader = effectSystem.GetFileProviderPreferring(path);
             var sourceManager = effectSystem.GetShaderSourceManager();
             if (path != null)
                 fileProvider = effectSystem.GetFileProviderForSpecificPath(path);
@@ -134,7 +136,7 @@ namespace VL.Stride.Rendering
 
                 var name = GetNodeName(effectName, suffix);
                 var shaderNodeName = new NameAndVersion($"{name.NamePart}Shader", name.VersionPart);
-                var shaderMetadata = ShaderMetadata.CreateMetadata(effectName, file, dbFileProvider, sourceManager);
+                var shaderMetadata = ShaderMetadata.CreateMetadata(effectName, file, shaderReader, sourceManager);
 
                 if (suffix == drawFXSuffix)
                 {
