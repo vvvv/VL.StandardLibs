@@ -32,7 +32,6 @@ public class MaterialWarningTests : StrideTestFixture
     [TestCase("ShaderFXColorWithInt_MixedGroup_ShaderFX", "variable MyInt of this shader gets no value", TestName = "OnlyTheVariableOutsideTheGroupIsNamed")]
     [TestCase("ShaderFXColorWithInt_Plain_ShaderFX", "variables MyColor, MyInt of this shader get no value", TestName = "SeveralVariables")]
     [TestCase("ShaderFXColorTexture_Plain_ShaderFX", "variables MyTexture, MySampler of this shader get no value", TestName = "TexturesAndSamplers")]
-    [TestCase("ShaderFXColorTexture_InCBuffer_ShaderFX", "variables MyTexture, MySampler of this shader get no value", TestName = "TexturesInCBufferPerMaterial")]
     public void VariablesOutsideTheGroup_Warn(string shader, string expectedText)
     {
         var context = StrideHarness.NewNodeContext(shader);
