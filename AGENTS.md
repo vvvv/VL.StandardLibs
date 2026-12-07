@@ -12,7 +12,10 @@
   compare them, or checked-in expected-output files, byte for byte against generated text; normalize line endings first.
 - The submodule `VL.ImGui/dependencies/ImGui.NET-nativebuild` is a separate repository with its own settings; keep the
   line endings of files there as they are.
-- Don't change byte order marks or trailing whitespace in lines you don't edit.
+- Don't change trailing whitespace in lines you don't edit.
+- Byte order marks don't matter to the compilers, git or vvvv: don't check, keep or restore them, also when an edit tool
+  removes one. Only a `*.ps1` with non-ASCII characters needs its BOM, as Windows PowerShell 5.1 reads a file without
+  one as ANSI.
 - Merging or rebasing a branch that was started before the line ending normalization (the commit listed in
   `.git-blame-ignore-revs`): use `git merge -X renormalize <branch>` or `git rebase -X renormalize <base>`. Without it,
   every file the branch touched conflicts over line endings. If a merge shows conflicts where whole files differ, abort
