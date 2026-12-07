@@ -15,7 +15,7 @@ using VL.Model;
 using VL.Stride.Shaders.ShaderFX;
 using ServiceRegistry = VL.Core.ServiceRegistry;
 using RGroup = Stride.Shaders.Parsing.SDSL.AST.RGroup;
-using ShaderMember = Stride.Shaders.Parsing.SDSL.AST.ShaderMember;
+using MethodOrMember = Stride.Shaders.Parsing.SDSL.AST.MethodOrMember;
 
 namespace VL.Stride.Rendering
 {
@@ -127,13 +127,13 @@ namespace VL.Stride.Rendering
         }
 
         /// <summary>
-        /// Whether the key is of a variable the shader declares itself, not one of a base shader or of Stride.
+        /// Whether the key is of a variable or sampler the shader declares itself, not one of a base shader or of Stride.
         /// </summary>
-        static bool TryGetDeclaredVariable(ParameterKey key, ShaderMetadata shaderMetadata, [NotNullWhen(true)] out ShaderMember? variable)
+        static bool TryGetDeclaredVariable(ParameterKey key, ShaderMetadata shaderMetadata, [NotNullWhen(true)] out MethodOrMember? variable)
         {
             var parsedShader = shaderMetadata.ParsedShader;
             if (parsedShader != null && key.Name == parsedShader.ShaderClass.Name + "." + key.GetVariableName())
-                return parsedShader.VariablesByName.TryGetValue(key.GetVariableName(), out variable);
+                return parsedShader.DeclarationsByName.TryGetValue(key.GetVariableName(), out variable);
             variable = null;
             return false;
         }

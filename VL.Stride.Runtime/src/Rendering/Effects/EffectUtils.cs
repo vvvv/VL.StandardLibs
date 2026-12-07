@@ -234,17 +234,13 @@ namespace VL.Stride.Rendering
                 try
                 {
 
-                    // SDSL
-                    var macros = new[]
-                    {
-                            new ShaderMacro("class", "shader")
-                    };
-
                     // get source code
                     var code = GetShaderSourceCode(shaderName, fileProvider, shaderSourceManager);
                     var inputFileName = GetPathOfSdslShader(shaderName, fileProvider) ?? shaderName + ".sdsl";
 
-                    var parsingResult = SDSLParser.Parse(code);
+                    // The parser doesn't know the preprocessor directives (#if ...), Stride's shader loader runs the preprocessor first as well
+                    var preprocessedCode = MonoGamePreProcessor.Run(code, inputFileName, ("class", "shader"));
+                    var parsingResult = SDSLParser.Parse(preprocessedCode);
 
                     if (parsingResult.Errors.Any())
                     {
