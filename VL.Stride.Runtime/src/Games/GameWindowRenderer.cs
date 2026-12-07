@@ -271,7 +271,7 @@ namespace VL.Stride.Games
             var converted = default(Texture);
             try
             {
-                if (backBuffer.IsMultisample)
+                if (backBuffer.IsMultiSampled)
                     commandList.CopyMultisample(backBuffer, 0, copy, 0);
                 else
                     commandList.Copy(backBuffer, copy);
