@@ -152,7 +152,7 @@ namespace VL.Stride.Rendering
         /// Whether the key is of a variable declared by the shader itself which the renderer of materials doesn't upload. <c>MaterialRenderFeature</c> only fills
         /// the resource group <c>PerMaterial</c> of the effect, which holds the variables declared in <c>cbuffer PerMaterial</c> (values) and in
         /// <c>rgroup PerMaterial</c> (textures, samplers, buffers). All other variables end up in the constant buffer <c>Globals</c> or in the group <c>PerFrame</c>.
-        /// A texture declared inside <c>cbuffer PerMaterial</c> is no member of the group either.
+        /// A texture declared inside <c>cbuffer PerMaterial</c> would be no member of the group either (Stride 4.4 doesn't compile it).
         /// </summary>
         static bool IsOutsideMaterialGroup(ParameterKey key, ShaderMetadata shaderMetadata)
         {

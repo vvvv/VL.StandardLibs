@@ -12,6 +12,6 @@ shader ShaderFXExtensionCompose_PerMaterial_ShaderFX : ShaderBase
     stage override void PSMain()
     {
         base.PSMain();
-        streams.ColorTarget += Left.Compute() + MyColor * MyInt;
+        streams.ColorTarget = Left.Compute() + MyColor * MyInt;
     }
 };

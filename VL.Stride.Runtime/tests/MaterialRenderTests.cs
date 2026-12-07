@@ -5,6 +5,7 @@ using Stride.Rendering;
 using Stride.Rendering.Materials;
 using Stride.Rendering.Materials.ComputeColors;
 using VL.Stride.Effects.TextureFX;
+using VL.Stride.Rendering;
 using VL.Stride.Rendering.Materials;
 
 namespace VL.Stride.Runtime.Tests;
@@ -134,7 +135,10 @@ public class MaterialRenderTests
         RenderHarness.AssertPixel(harness.Render(), new Vector4(0.75f, 0.5f, 0.75f, 1), "changed value");
     }
 
-    /// <summary>MaterialExtension: the shader is mixed into the root of the effect and adds to the color target.</summary>
+    /// <summary>
+    /// MaterialExtension: the shader is mixed into the root of the effect and writes the color target. It doesn't read it: in the effect the node compiles
+    /// on its own for its pins nothing writes the target before, and Stride 4.4 doesn't compile reading <c>SV_Target</c> as an input of the pixel shader.
+    /// </summary>
     [Test]
     public void MaterialExtension_ReachesTheGpu()
     {
@@ -142,9 +146,9 @@ public class MaterialRenderTests
         harness.AddQuad(ExtensionMaterial(node.Output));
         node.Set("MyColor", new Vector4(0.25f, 0.5f, 0.75f, 1));
         node.Set("MyInt", 1);
-        RenderHarness.AssertPixel(harness.Render(), new Vector4(0.25f, 0.5f, 0.75f, 1), "first value", compareAlpha: false);
+        RenderHarness.AssertPixel(harness.Render(), new Vector4(0.25f, 0.5f, 0.75f, 1), "first value");
         node.Set("MyColor", new Vector4(0.5f, 0.25f, 0.125f, 1));
-        RenderHarness.AssertPixel(harness.Render(), new Vector4(0.5f, 0.25f, 0.125f, 1), "changed value", compareAlpha: false);
+        RenderHarness.AssertPixel(harness.Render(), new Vector4(0.5f, 0.25f, 0.125f, 1), "changed value");
     }
 
     /// <summary>MaterialExtension with a composition pin: the node and the instance plugged into it both have their variables.</summary>
@@ -158,9 +162,9 @@ public class MaterialRenderTests
         node.Set("MyColor", new Vector4(0.25f, 0.125f, 0, 0));
         node.Set("MyInt", 1);
         input.Set("MyColor", new Vector4(0.25f, 0.25f, 0.5f, 1));
-        RenderHarness.AssertPixel(harness.Render(), new Vector4(0.5f, 0.375f, 0.5f, 1), "first value", compareAlpha: false);
+        RenderHarness.AssertPixel(harness.Render(), new Vector4(0.5f, 0.375f, 0.5f, 1), "first value");
         input.Set("MyColor", new Vector4(0, 0, 0.25f, 1));
-        RenderHarness.AssertPixel(harness.Render(), new Vector4(0.25f, 0.125f, 0.25f, 1), "input changed", compareAlpha: false);
+        RenderHarness.AssertPixel(harness.Render(), new Vector4(0.25f, 0.125f, 0.25f, 1), "input changed");
     }
 
     [Test]
@@ -261,13 +265,17 @@ public class MaterialRenderTests
     }
 
     /// <summary>
-    /// SDSL accepts a texture inside <c>cbuffer PerMaterial</c>, but the block only groups values: the resources end up in <c>PerFrame</c>.
-    /// If that changes, textures in the block are no longer outside of the material group and <c>IsOutsideMaterialGroup</c> has to follow.
+    /// Stride 4.4 doesn't compile a texture inside <c>cbuffer PerMaterial</c>: SPIR-V has no textures in a struct. Up to Stride 4.3 the block only grouped
+    /// the values and the resources ended up in <c>PerFrame</c>. If Stride compiles it again, check where they end up: <c>IsOutsideMaterialGroup</c>
+    /// counts resources in a cbuffer as outside of the material group.
     /// </summary>
     [Test, Category("StrideFacts")]
-    public void Stride_TextureInCBufferPerMaterial_RendersTheDefault()
+    public void Stride_TextureInCBufferPerMaterial_DoesNotCompile()
     {
-        AssertTextureRendersBlack("ShaderFXColorTexture_InCBuffer_ShaderFX");
+        const string shader = "ShaderFXColorTexture_InCBuffer_ShaderFX";
+        var (effect, messages, _) = EffectShaderNodes.CreateEffectInstance("ShaderFXEffect", shader, StrideHarness.GetShaderMetadata(shader), StrideHarness.Services, StrideHarness.GraphicsDevice);
+        effect?.Dispose();
+        Assert.That(messages.Single().Text, Does.Contain("opaque type"));
     }
 
     void AssertTextureRendersBlack(string shader)

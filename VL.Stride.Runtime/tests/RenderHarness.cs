@@ -138,14 +138,13 @@ sealed class RenderHarness : IDisposable
         return renderMesh;
     }
 
-    /// <summary>Asserts the color of a pixel. The alpha channel is left out where the shader under test adds to the color target, alpha included.</summary>
-    public static void AssertPixel(Vector4 actual, Vector4 expected, string? message = null, bool compareAlpha = true)
+    /// <summary>Asserts the color of a pixel.</summary>
+    public static void AssertPixel(Vector4 actual, Vector4 expected, string? message = null)
     {
         Assert.That(actual.X, Is.EqualTo(expected.X).Within(0.01), message + " (R) " + actual);
         Assert.That(actual.Y, Is.EqualTo(expected.Y).Within(0.01), message + " (G) " + actual);
         Assert.That(actual.Z, Is.EqualTo(expected.Z).Within(0.01), message + " (B) " + actual);
-        if (compareAlpha)
-            Assert.That(actual.W, Is.EqualTo(expected.W).Within(0.01), message + " (A) " + actual);
+        Assert.That(actual.W, Is.EqualTo(expected.W).Within(0.01), message + " (A) " + actual);
     }
 
     /// <summary>

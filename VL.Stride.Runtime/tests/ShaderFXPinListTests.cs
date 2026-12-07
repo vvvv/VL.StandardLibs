@@ -83,11 +83,6 @@ public class ShaderFXPinListTests : StrideTestFixture
             "My Color: Vector4 [ShaderFXColorWithInt_MixedGroup_ShaderFX.MyColor] path=True outside=False",
             "My Int: Int32 [ShaderFXColorWithInt_MixedGroup_ShaderFX.MyInt] path=True outside=True",
         }));
-        Assert.That(Describe("ShaderFXColorTexture_InCBuffer_ShaderFX"), Is.EqualTo(new[]
-        {
-            "My Texture: Texture [ShaderFXColorTexture_InCBuffer_ShaderFX.MyTexture] path=True outside=True",
-            "My Sampler: SamplerState [ShaderFXColorTexture_InCBuffer_ShaderFX.MySampler] path=True outside=True",
-        }));
         Assert.That(Describe("ShaderFXColor_Stage_ShaderFX"), Is.EqualTo(new[]
         {
             "My Color: Vector4 [ShaderFXColor_Stage_ShaderFX.MyColor] path=False outside=True",
