@@ -80,6 +80,33 @@ namespace VL.ImGui
         [ThreadStatic]
         internal static Context? Current = null;
 
+        // The style as ImGui created it, before any scaling got applied
+        private ImGuiStyle _unscaledStyle;
+        private float _dipScaling = VL.UI.Core.DIPHelpers.DIPFactor();
+        private bool _isStyleScaled;
+
+        /// <summary>
+        /// Device pixels per DIP of the window this context renders into. Conversions between VL units and ImGui units
+        /// (see ImGuiConversion) use the value of the current context. Defaults to the one of the system.
+        /// </summary>
+        public float DIPScaling => _dipScaling;
+
+        /// <summary>
+        /// Sets <see cref="DIPScaling"/> and scales the sizes of the ImGui style accordingly. The style is always scaled
+        /// starting from its unscaled state, so this can be called repeatedly. Needs to be called while the context is current.
+        /// </summary>
+        public unsafe void SetDIPScaling(float scaling)
+        {
+            if (_isStyleScaled && scaling == _dipScaling)
+                return;
+
+            var style = ImGui.GetStyle();
+            *style.NativePtr = _unscaledStyle;
+            style.ScaleAllSizes(scaling);
+            _dipScaling = scaling;
+            _isStyleScaled = true;
+        }
+
         internal ImDrawListPtr DrawListPtr;
         internal DrawList DrawList;
         internal System.Numerics.Vector2 DrawListOffset;
@@ -89,6 +116,10 @@ namespace VL.ImGui
         public Context()
         {
             _context = ImGui.CreateContext();
+            using (MakeCurrent())
+            {
+                unsafe { _unscaledStyle = *ImGui.GetStyle().NativePtr; }
+            }
         }
 
         public virtual void NewFrame()

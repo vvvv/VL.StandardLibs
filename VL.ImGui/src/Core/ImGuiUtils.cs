@@ -365,8 +365,9 @@ namespace VL.ImGui
 
     public static class ImGuiConversion
     {
-        public static float ToImGuiScaling = VL.UI.Core.DIPHelpers.DIPFactor() * 100f;
-        public static float FromImGuiScaling = 1.0f / (VL.UI.Core.DIPHelpers.DIPFactor() * 100f);
+        // The scaling of the context that is current, see Context.DIPScaling
+        public static float ToImGuiScaling => (Context.Current?.DIPScaling ?? VL.UI.Core.DIPHelpers.DIPFactor()) * 100f;
+        public static float FromImGuiScaling => 1.0f / ToImGuiScaling;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static System.Numerics.Vector4 ToImGui(this Color4 v)
