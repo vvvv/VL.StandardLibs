@@ -25,7 +25,7 @@ namespace VL.Stride.Video
                 var textureProvider = ResourceProvider.NewPooledPerApp(videoTexture, videoTexture =>
                 {
                     var nativeTexture = (ID3D11Texture2D*)(videoTexture.NativePointer);
-                    return GraphicsMarshal.CreateTextureFromNative(device, nativeTexture, takeOwnership: true /* Stride bug, read: increase ref count? yes */, isSRgb: false);
+                    return GraphicsMarshal.CreateTextureFromNative(device, nativeTexture, takeOwnership: false /* the wrapper holds a reference of its own, the video frame keeps owning the texture */, isSRgb: false);
                 }, delayDisposalInMilliseconds: 1000 /* Keep the wrappers in memory for a bit - due to upstream pooling this might help */);
 
                 // Color space check
