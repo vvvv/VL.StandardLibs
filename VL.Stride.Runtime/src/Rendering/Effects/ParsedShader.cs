@@ -4,6 +4,7 @@ using Stride.Rendering;
 using Stride.Rendering.Materials;
 using Stride.Shaders;
 using Stride.Shaders.Core;
+using Stride.Shaders.Core.Analysis;
 using Stride.Shaders.Parsing;
 using Stride.Shaders.Parsing.SDSL.AST;
 using System;
@@ -33,7 +34,14 @@ namespace VL.Stride.Rendering
 
         Lazy<IReadOnlyDictionary<string, CompositionInput>> compositionsWithBaseShaders;
 
-        /// <summary>The variables the shader declares, the members of its cbuffer and rgroup blocks included, without the streams.</summary>
+        /// <summary>
+        /// The variables and samplers the shader declares, in the order of the file, the members of its cbuffer and rgroup blocks included, without the streams.
+        /// A sampler declared outside of a block is a <see cref="ShaderSamplerState"/>, all others are a <see cref="ShaderMember"/>.
+        /// </summary>
+        public readonly IReadOnlyList<MethodOrMember> Declarations;
+        public readonly IReadOnlyDictionary<string, MethodOrMember> DeclarationsByName;
+
+        /// <summary>The <see cref="Declarations"/> which are a <see cref="ShaderMember"/>.</summary>
         public readonly IReadOnlyList<ShaderMember> Variables;
         public readonly IReadOnlyDictionary<string, ShaderMember> VariablesByName;
 
@@ -64,15 +72,18 @@ namespace VL.Stride.Rendering
             ShaderClass = Shader.RootDeclarations.FirstOrDefault() as ShaderClass ?? Shader.Namespaces.FirstOrDefault()?.Declarations.FirstOrDefault() as ShaderClass; ;
             var buffers = ShaderClass?.Elements.OfType<ShaderBuffer>() ?? [];
             bufferOfVariable = buffers.SelectMany(b => b.Members, (b, v) => (b, v)).ToDictionary(x => x.v, x => x.b);
-            Variables = (ShaderClass?.Elements ?? [])
-                .SelectMany(IEnumerable<ShaderMember> (e) => e switch
+            Declarations = (ShaderClass?.Elements ?? [])
+                .SelectMany(IEnumerable<MethodOrMember> (e) => e switch
                 {
                     ShaderMember v => [v],
+                    ShaderSamplerState s => [s],
                     ShaderBuffer b => b.Members,
                     _ => []
                 })
-                .Where(v => v.StreamKind == StreamKind.None)
+                .Where(d => d is not ShaderMember { StreamKind: not StreamKind.None })
                 .ToList(); //should include parent shaders?
+            DeclarationsByName = Declarations.ToDictionary(GetName);
+            Variables = Declarations.OfType<ShaderMember>().ToList();
             VariablesByName = Variables.ToDictionary(v => v.Name.ToString());
             compositions = Variables
                 .Select((v, i) => (v, i))
@@ -83,8 +94,18 @@ namespace VL.Stride.Rendering
             compositionsWithBaseShaders = new Lazy<IReadOnlyDictionary<string, CompositionInput>>(() => GetCompositionsWithBaseShaders().ToDictionary(c => c.Name));
         }
 
-        /// <summary>The cbuffer or rgroup block the variable is declared in, null if it is declared outside of one.</summary>
-        public ShaderBuffer GetBuffer(ShaderMember variable) => bufferOfVariable.GetValueOrDefault(variable);
+        /// <summary>The cbuffer or rgroup block the declaration is in, null if it is outside of one.</summary>
+        public ShaderBuffer GetBuffer(MethodOrMember declaration) => declaration is ShaderMember variable ? bufferOfVariable.GetValueOrDefault(variable) : null;
+
+        /// <summary>The name of the parameter key of the declaration: <c>Shader.Name</c>.</summary>
+        public string GetKeyName(MethodOrMember declaration) => ShaderClass.Name + "." + GetName(declaration);
+
+        static string GetName(MethodOrMember declaration) => declaration switch
+        {
+            ShaderMember v => v.Name,
+            ShaderSamplerState s => s.Name,
+            _ => throw new ArgumentException($"Not a variable or sampler: {declaration}", nameof(declaration))
+        };
 
         public void AddBaseShader(ParsedShader baseShader)
         {
@@ -95,62 +116,54 @@ namespace VL.Stride.Rendering
 
         public IEnumerable<ParameterKey> GetUniformInputs()
         {
-            foreach (var v in Variables)
+            foreach (var d in Declarations)
             {
-                var type = v.Type;
-                var keyName = ShaderClass.Name + "." + v.Name;
-
-                switch (type)
-                {
-                    case ScalarType s when s.Type == Scalar.Float:
-                        yield return ParameterKeys.NewValue((float)v.Value.GetNumberDefault<double>(), keyName);
-                        break;
-                    case ScalarType s when s.Type == Scalar.Int:
-                        yield return ParameterKeys.NewValue((int)v.Value.GetNumberDefault<long>(), keyName);
-                        break;
-                    case ScalarType s when s.Type == Scalar.UInt:
-                        yield return ParameterKeys.NewValue((uint)v.Value.GetNumberDefault<long>(), keyName);
-                        break;
-                    case ScalarType s when s.Type == Scalar.Boolean:
-                        yield return ParameterKeys.NewValue(v.Value.GetBoolDefault(), keyName);
-                        break;
-                    case VectorType vt when vt.BaseType.Type == Scalar.Float && vt.Size == 2:
-                        yield return ParameterKeys.NewValue(v.Value.GetVector2(), keyName);
-                        break;
-                    case VectorType vt when vt.BaseType.Type == Scalar.Float && vt.Size == 3:
-                        yield return ParameterKeys.NewValue(v.Value.GetVector3(), keyName);
-                        break;
-                    case VectorType vt when vt.BaseType.Type == Scalar.Float && vt.Size == 4 && v.TryGetAttribute(ShaderMetadata.ColorAttributeName, out _):
-                        yield return ParameterKeys.NewValue(new Color4(v.Value.GetVector4()), keyName);
-                        break;
-                    case VectorType vt when vt.BaseType.Type == Scalar.Float && vt.Size == 4:
-                        yield return ParameterKeys.NewValue(v.Value.GetVector4(), keyName);
-                        break;
-                    case MatrixType m when m.BaseType.Type == Scalar.Float && m.Rows == 4 && m.Columns == 4:
-                        yield return ParameterKeys.NewValue(Matrix.Identity, keyName);
-                        break;
-                    case VectorType vt when vt.BaseType.Type == Scalar.Int && vt.Size == 2:
-                        yield return ParameterKeys.NewValue(v.Value.GetInt2(), keyName);
-                        break;
-                    case VectorType vt when vt.BaseType.Type == Scalar.Int && vt.Size == 3:
-                        yield return ParameterKeys.NewValue(v.Value.GetInt3(), keyName);
-                        break;
-                    case VectorType vt when vt.BaseType.Type == Scalar.Int && vt.Size == 4:
-                        yield return ParameterKeys.NewValue(v.Value.GetInt4(), keyName);
-                        break;
-                    case TextureType t:
-                        yield return new ObjectParameterKey<Texture>(keyName);
-                        break;
-                    case SamplerType:
-                        yield return new ObjectParameterKey<SamplerState>(keyName);
-                        break;
-                    case BufferType:
-                        yield return new ObjectParameterKey<Buffer>(keyName);
-                        break;
-                    default:
-                        break;
-                }
+                var keyName = GetKeyName(d);
+                var key = d is ShaderMember v ? GetUniformInput(v, keyName) : new ObjectParameterKey<SamplerState>(keyName);
+                if (key != null)
+                    yield return key;
             }
+        }
+
+        static ParameterKey GetUniformInput(ShaderMember v, string keyName)
+        {
+            // The parser only knows the type as written, the type symbol (ShaderMember.Type) is resolved while compiling
+            switch (v.TypeName.ToSymbol())
+            {
+                case ScalarType s when s.Type == Scalar.Float:
+                    return ParameterKeys.NewValue(v.Value.GetFloatValue(), keyName);
+                case ScalarType s when s.Type == Scalar.Int:
+                    return ParameterKeys.NewValue(v.Value.GetIntValue(), keyName);
+                case ScalarType s when s.Type == Scalar.UInt:
+                    return ParameterKeys.NewValue(v.Value.GetUIntValue(), keyName);
+                case ScalarType s when s.Type == Scalar.Boolean:
+                    return ParameterKeys.NewValue(v.Value.GetBoolDefault(), keyName);
+                case VectorType vt when vt.BaseType.Type == Scalar.Float && vt.Size == 2:
+                    return ParameterKeys.NewValue(v.Value.GetVector2(), keyName);
+                case VectorType vt when vt.BaseType.Type == Scalar.Float && vt.Size == 3:
+                    return ParameterKeys.NewValue(v.Value.GetVector3(), keyName);
+                case VectorType vt when vt.BaseType.Type == Scalar.Float && vt.Size == 4 && v.TryGetAttribute(ShaderMetadata.ColorAttributeName, out _):
+                    return ParameterKeys.NewValue(new Color4(v.Value.GetVector4()), keyName);
+                case VectorType vt when vt.BaseType.Type == Scalar.Float && vt.Size == 4:
+                    return ParameterKeys.NewValue(v.Value.GetVector4(), keyName);
+                case MatrixType m when m.BaseType.Type == Scalar.Float && m.Rows == 4 && m.Columns == 4:
+                    return ParameterKeys.NewValue(Matrix.Identity, keyName);
+                case VectorType vt when vt.BaseType.Type == Scalar.Int && vt.Size == 2:
+                    return ParameterKeys.NewValue(v.Value.GetInt2(), keyName);
+                case VectorType vt when vt.BaseType.Type == Scalar.Int && vt.Size == 3:
+                    return ParameterKeys.NewValue(v.Value.GetInt3(), keyName);
+                case VectorType vt when vt.BaseType.Type == Scalar.Int && vt.Size == 4:
+                    return ParameterKeys.NewValue(v.Value.GetInt4(), keyName);
+            }
+
+            var typeName = v.TypeName.Name;
+            if (typeName.Contains("Texture"))
+                return new ObjectParameterKey<Texture>(keyName);
+            if (typeName is "SamplerState" or "SamplerComparisonState")
+                return new ObjectParameterKey<SamplerState>(keyName);
+            if (typeName.Contains("Buffer"))
+                return new ObjectParameterKey<Buffer>(keyName);
+            return null;
         }
 
         public override string ToString()

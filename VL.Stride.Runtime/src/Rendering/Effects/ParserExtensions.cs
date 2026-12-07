@@ -3,16 +3,13 @@ using System.Linq;
 using Stride.Core.Mathematics;
 using System.Collections.Generic;
 using Stride.Shaders.Parsing.SDSL.AST;
-using System.Numerics;
-using Vector2 = Stride.Core.Mathematics.Vector2;
-using Vector3 = Stride.Core.Mathematics.Vector3;
-using Vector4 = Stride.Core.Mathematics.Vector4;
+using Operator = Stride.Shaders.Core.Operator;
 
 namespace VL.Stride.Rendering
 {
     public static class ParserExtensions
     {
-        public static bool TryGetAttribute(this ShaderMember v, string attrName, out AnyShaderAttribute attribute)
+        public static bool TryGetAttribute(this MethodOrMember v, string attrName, out AnyShaderAttribute attribute)
         {
             if (v.Attributes is not null)
             {
@@ -29,9 +26,6 @@ namespace VL.Stride.Rendering
             attribute = null;
             return false;
         }
-
-        public static string GetKeyName(this ShaderMember v, ShaderClass shader)
-            => shader.Name + "." + v.Name;
 
         public static string ParseString(this AnyShaderAttribute attr)
         {
@@ -111,53 +105,64 @@ namespace VL.Stride.Rendering
             return defaultVlaue ?? Activator.CreateInstance(type);
         }
 
-        public static T GetNumberDefault<T>(this Expression e) where T : struct, INumber<T> => e is NumberLiteral<T> l ? l.Value : default;
-
         public static bool GetBoolDefault(this Expression e) => e is BoolLiteral l ? l.Value : default;
 
-        public static float GetFloatValue(this Expression e) => e is FloatLiteral l ? (float)l.Value : default;
-        public static int GetIntValue(this Expression e) => e is IntegerLiteral l ? (int)l.Value : default;
+        /// <summary>
+        /// The value of a number written as a literal, also when it is negated or computed from literals (like <c>-0.5</c> or <c>1.0 / 3</c>), 0 otherwise.
+        /// An integer literal is a valid value of a float and the other way around, as in HLSL.
+        /// </summary>
+        public static double GetNumber(this Expression e) => e switch
+        {
+            _ when LiteralFolding.TryFold(e, out var value) => value.AsDouble,
+            NumberLiteral l => l.DoubleValue, // a literal with a suffix (1.0f) has a type of its own and isn't folded
+            PrefixExpression { Operator: Operator.Minus, Expression: var operand } => -operand.GetNumber(),
+            _ => default
+        };
+
+        public static float GetFloatValue(this Expression e) => (float)e.GetNumber();
+        public static int GetIntValue(this Expression e) => (int)e.GetNumber();
+        public static uint GetUIntValue(this Expression e) => (uint)e.GetNumber();
         public static string GetStringValue(this Expression e) => e is StringLiteral l ? l.Value : default;
 
         public static Vector2 GetVector2(this Expression e)
         {
             if (e is VectorLiteral v)
-                return new Vector2((float)((FloatLiteral)v.Values[0]).Value, (float)((FloatLiteral)v.Values[1]).Value);
+                return new Vector2(v.Values[0].GetFloatValue(), v.Values[1].GetFloatValue());
             return default;
         }
-        
+
         public static Vector3 GetVector3(this Expression e)
         {
             if (e is VectorLiteral v)
-                return new Vector3((float)((FloatLiteral)v.Values[0]).Value, (float)((FloatLiteral)v.Values[1]).Value, (float)((FloatLiteral)v.Values[2]).Value);
+                return new Vector3(v.Values[0].GetFloatValue(), v.Values[1].GetFloatValue(), v.Values[2].GetFloatValue());
             return default;
         }
 
         public static Vector4 GetVector4(this Expression e)
         {
             if (e is VectorLiteral v)
-                return new Vector4((float)((FloatLiteral)v.Values[0]).Value, (float)((FloatLiteral)v.Values[1]).Value, (float)((FloatLiteral)v.Values[2]).Value, (float)((FloatLiteral)v.Values[3]).Value);
+                return new Vector4(v.Values[0].GetFloatValue(), v.Values[1].GetFloatValue(), v.Values[2].GetFloatValue(), v.Values[3].GetFloatValue());
             return default;
         }
 
         public static Int2 GetInt2(this Expression e)
         {
             if (e is VectorLiteral v)
-                return new Int2((int)((IntegerLiteral)v.Values[0]).Value, (int)((IntegerLiteral)v.Values[1]).Value);
+                return new Int2(v.Values[0].GetIntValue(), v.Values[1].GetIntValue());
             return default;
         }
 
         public static Int3 GetInt3(this Expression e)
         {
             if (e is VectorLiteral v)
-                return new Int3((int)((IntegerLiteral)v.Values[0]).Value, (int)((IntegerLiteral)v.Values[1]).Value, (int)((IntegerLiteral)v.Values[2]).Value);
+                return new Int3(v.Values[0].GetIntValue(), v.Values[1].GetIntValue(), v.Values[2].GetIntValue());
             return default;
         }
 
         public static Int4 GetInt4(this Expression e)
         {
             if (e is VectorLiteral v)
-                return new Int4((int)((IntegerLiteral)v.Values[0]).Value, (int)((IntegerLiteral)v.Values[1]).Value, (int)((IntegerLiteral)v.Values[2]).Value, (int)((IntegerLiteral)v.Values[3]).Value);
+                return new Int4(v.Values[0].GetIntValue(), v.Values[1].GetIntValue(), v.Values[2].GetIntValue(), v.Values[3].GetIntValue());
             return default;
         }
     }

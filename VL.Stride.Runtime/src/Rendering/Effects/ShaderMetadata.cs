@@ -392,30 +392,31 @@ namespace VL.Stride.Rendering
                     }
 
                     //pins
-                    var pinDecls = shaderDecl.Elements.OfType<ShaderMember>().Where(v => !v.IsCompose && v.StreamKind == StreamKind.None);
+                    var pinDecls = result.Declarations.Where(d => d is not ShaderMember { IsCompose: true });
                     foreach (var pinDecl in pinDecls)
                     {
+                        var keyName = result.GetKeyName(pinDecl);
                         foreach (var attr in pinDecl.Attributes?.OfType<AnyShaderAttribute>() ?? Enumerable.Empty<AnyShaderAttribute>())
                         {
                             switch (attr.Name)
                             {
                                 case EnumTypeName:
-                                    shaderMetadata.AddEnumTypePinAttribute(pinDecl.GetKeyName(shaderDecl), attr.ParseString(), pinDecl.Value);
+                                    shaderMetadata.AddEnumTypePinAttribute(keyName, attr.ParseString(), (pinDecl as ShaderMember)?.Value);
                                     break;
                                 case OptionalName:
-                                    shaderMetadata.AddOptionalPinAttribute(pinDecl.GetKeyName(shaderDecl));
+                                    shaderMetadata.AddOptionalPinAttribute(keyName);
                                     break;
                                 case SummaryName:
-                                    shaderMetadata.AddPinSummary(pinDecl.GetKeyName(shaderDecl), attr.ParseString());
+                                    shaderMetadata.AddPinSummary(keyName, attr.ParseString());
                                     break;
                                 case RemarksName:
-                                    shaderMetadata.AddPinRemarks(pinDecl.GetKeyName(shaderDecl), attr.ParseString());
+                                    shaderMetadata.AddPinRemarks(keyName, attr.ParseString());
                                     break;
                                 case DefaultName:
                                     // handled in composition parsing in ParseShader.cs
                                     break;
                                 case AssetName:
-                                    shaderMetadata.AddPinAsset(pinDecl.GetKeyName(shaderDecl), attr.ParseString());
+                                    shaderMetadata.AddPinAsset(keyName, attr.ParseString());
                                     break;
                                 default:
                                     break;

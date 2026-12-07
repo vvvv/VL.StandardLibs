@@ -9,7 +9,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reactive.Disposables;
-using System.Reflection;
 using VL.Lib.Control;
 using Buffer = Stride.Graphics.Buffer;
 
@@ -211,31 +210,19 @@ namespace VL.Stride.Rendering.ComputeEffect
             }
         }
 
-        MethodInfo unsetUAV;
-        object[] unsetUAVArg = new object[1];
-        void UnsetUAV (CommandList commandList, ParameterCollection parameters, ParameterKey resourceKey)
+        // Unbinds the unordered access view of the resource (Direct3D 11), so the next pass can read it
+        static void UnsetUAV(CommandList commandList, ParameterCollection parameters, ParameterKey resourceKey)
         {
-            var gr = parameters?.GetObject(resourceKey);
-
-            GraphicsResource resource = null;
-            if (gr is Buffer b)
+            var resource = parameters?.GetObject(resourceKey) as GraphicsResource;
+            var isUnorderedAccess = resource switch
             {
-                if ((b.ViewFlags & BufferFlags.UnorderedAccess) != 0)
-                    resource = b;
+                Buffer b => (b.ViewFlags & BufferFlags.UnorderedAccess) != 0,
+                Texture t => (t.ViewFlags & TextureFlags.UnorderedAccess) != 0,
+                _ => false
+            };
 
-            }
-            else if (gr is Texture t)
-            {
-                if ((t.ViewFlags & TextureFlags.UnorderedAccess) != 0)
-                    resource = t;
-            }
-
-            if (resource != null)
-            {
-                unsetUAV ??= typeof(CommandList).GetMethod("UnsetUnorderedAccessView", BindingFlags.NonPublic | BindingFlags.Instance);
-                unsetUAVArg[0] = resource;
-                unsetUAV.Invoke(commandList, unsetUAVArg);
-            }
+            if (isUnorderedAccess)
+                commandList.ResourceBarrierTransition(resource, BarrierLayout.ShaderResource);
         }
 
     }
