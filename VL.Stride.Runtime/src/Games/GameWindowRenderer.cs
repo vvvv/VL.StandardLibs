@@ -264,13 +264,13 @@ namespace VL.Stride.Games
             var converted = default(Texture);
             try
             {
-                if (backBuffer.IsMultisample)
+                if (backBuffer.IsMultiSampled)
                     commandList.CopyMultisample(backBuffer, 0, copy, 0);
                 else
                     commandList.Copy(backBuffer, copy);
 
                 var image = copy;
-                if (backBuffer.Format.SizeInBytes() != 4)
+                if (backBuffer.Format.SizeInBytes != 4)
                 {
                     // An HDR back buffer holds linear values: drawn into an sRGB target, the hardware encodes them
                     converted = allocator.GetTemporaryTexture2D(backBuffer.ViewWidth, backBuffer.ViewHeight, PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource | TextureFlags.RenderTarget);
