@@ -72,7 +72,7 @@ shader ChannelKeying_TextureFX : FilterBase
         return keyer(col, map, base.RGBtoHSV(map.xyz).y);
     }
 
-    float4 Filter(float4 tex0col)
+    override float4 Filter(float4 tex0col)
     { 
         float2 uv = streams.TexCoord;
         float2 R = ViewSize;
@@ -89,5 +89,6 @@ shader ChannelKeying_TextureFX : FilterBase
             case 4 : return KeyLuma(col, map);
             case 5 : return KeySaturation(col, map);
         }
+        return col;
     }
 };
