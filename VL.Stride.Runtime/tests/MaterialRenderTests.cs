@@ -265,9 +265,9 @@ public class MaterialRenderTests
     }
 
     /// <summary>
-    /// Stride 4.4 doesn't compile a texture inside <c>cbuffer PerMaterial</c>: SPIR-V has no textures in a struct. Up to Stride 4.3 the block only grouped
-    /// the values and the resources ended up in <c>PerFrame</c>. If Stride compiles it again, check where they end up: <c>IsOutsideMaterialGroup</c>
-    /// counts resources in a cbuffer as outside of the material group.
+    /// Stride 4.4 doesn't compile a texture inside <c>cbuffer PerMaterial</c>: resources belong in an <c>rgroup</c> of the same name, here
+    /// <c>rgroup PerMaterial</c> (stride3d/stride#4298; from stride3d/stride#4312 on, the compiler reports it as SDSL0316). Up to Stride 4.3 the
+    /// resources of the block ended up in that resource group.
     /// </summary>
     [Test, Category("StrideFacts")]
     public void Stride_TextureInCBufferPerMaterial_DoesNotCompile()
