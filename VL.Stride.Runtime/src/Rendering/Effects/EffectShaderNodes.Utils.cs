@@ -1,4 +1,4 @@
-﻿using Stride.Core;
+using Stride.Core;
 using Stride.Core.Extensions;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
@@ -87,29 +87,53 @@ namespace VL.Stride.Rendering
             var compositionParameters = parameters.ParameterKeyInfos.Where(pki => pki.Key.PropertyType == typeof(ShaderSource) && pki.Key.Name != "EffectNodeBase.EffectNodeBaseShader");
             foreach (var parameter in parameters.Layout.LayoutParameterKeyInfos.Concat(compositionParameters))
             {
-                var key = parameter.Key;
-                var name = key.Name;
+                var name = parameter.Key.Name;
 
                 // Skip constant buffers
                 if (layoutNames.Contains(name))
                     continue;
 
-                // Skip compiler injected paddings
-                if (name.Contains("_padding_"))
-                    continue;
-
-                // Skip well known parameters
-                if (WellKnownParameters.PerFrameMap.ContainsKey(name)
-                    || WellKnownParameters.PerViewMap.ContainsKey(name)
-                    || WellKnownParameters.TexturingMap.ContainsKey(name))
-                    continue;
-
-                // Skip inputs from ShaderFX graph
-                if (name.StartsWith("ShaderFX.Input"))
-                    continue;
-
-                yield return parameter;
+                if (IsInput(name))
+                    yield return parameter;
             }
+        }
+
+        /// <summary>
+        /// The parameters of an effect node (ComputeFX, DrawFX, TextureFX): those of the compiled effect (<see cref="GetParameters(EffectInstance)"/>),
+        /// then the values the shader and its base shaders declare which the compiled effect doesn't have. Stride leaves out the variables no entry point
+        /// uses, their pins stay like before Stride 4.4, so links to them stay too. Setting them does nothing. Unused resources had no pin before either.
+        /// </summary>
+        internal static IEnumerable<ParameterKeyInfo> GetParameters(EffectInstance effectInstance, ShaderMetadata shaderMetadata)
+        {
+            var parameters = GetParameters(effectInstance).ToList();
+            var parsedShader = shaderMetadata?.ParsedShader;
+            if (parsedShader is null)
+                return parameters;
+
+            var names = parameters.Select(p => p.Key.Name).ToHashSet();
+            var unusedValues = parsedShader.BaseShaders.Prepend(parsedShader)
+                .SelectMany(s => s.GetUniformInputs())
+                .Where(key => key.Type == ParameterKeyType.Value && IsInput(key.Name) && names.Add(key.Name))
+                // In no layout
+                .Select(key => new ParameterKeyInfo(key, ParameterKeyInfo.Invalid));
+            return parameters.Concat(unusedValues);
+        }
+
+        /// <summary>Whether the parameter gets a pin, it isn't one which vvvv sets or the compiler adds.</summary>
+        static bool IsInput(string name)
+        {
+            // Skip compiler injected paddings
+            if (name.Contains("_padding_"))
+                return false;
+
+            // Skip well known parameters
+            if (WellKnownParameters.PerFrameMap.ContainsKey(name)
+                || WellKnownParameters.PerViewMap.ContainsKey(name)
+                || WellKnownParameters.TexturingMap.ContainsKey(name))
+                return false;
+
+            // Skip inputs from ShaderFX graph
+            return !name.StartsWith("ShaderFX.Input");
         }
 
         internal static ParameterCollection BuildBaseMixin(string shaderName, ShaderMetadata shaderMetadata, GraphicsDevice graphicsDevice, out ShaderMixinSource effectInstanceMixin, ParameterCollection parameters = null)

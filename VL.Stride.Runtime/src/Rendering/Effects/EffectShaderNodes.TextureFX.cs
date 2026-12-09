@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 using Stride.Core;
 using Stride.Core.Extensions;
 using Stride.Core.Mathematics;
@@ -53,7 +53,7 @@ namespace VL.Stride.Rendering
 
                     var _textureCount = 0;
                     var _samplerCount = 0;
-                    var parameters = GetParameters(_effect).OrderBy(p => p.Key.Name.StartsWith("Texturing.Texture") ? 0 : 1).ToList();
+                    var parameters = GetParameters(_effect, shaderMetadata).OrderBy(p => p.Key.Name.StartsWith("Texturing.Texture") ? 0 : 1).ToList();
 
                     //order sampler pins after their corresponding texture pins
                     var texturingSamplerPins = new Dictionary<ParameterKeyInfo, int>();

@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 using Stride.Core;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -62,7 +62,7 @@ namespace VL.Stride.Rendering
 
             var usedNames = new HashSet<string>() { _parameterSetterInput.Name };
             var needsWorld = false;
-            foreach (var parameter in GetParameters(effectInstance))
+            foreach (var parameter in GetParameters(effectInstance, shaderMetadata))
             {
                 var key = parameter.Key;
                 var name = key.Name;
