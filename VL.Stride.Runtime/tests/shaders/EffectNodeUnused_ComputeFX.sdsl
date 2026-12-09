@@ -1,0 +1,13 @@
+// A compute shader which leaves values and a texture of its own and of its base shader unused, like FuseSDFInitBuffer_ComputeFX of VL.Fuse
+shader EffectNodeUnused_ComputeFX : ComputeShaderBase, EffectNodeUnusedBase
+{
+    float Used;
+    float Unused;
+    Texture2D UnusedTexture;
+    RWStructuredBuffer<float> Output;
+
+    override void Compute()
+    {
+        Output[streams.DispatchThreadId.x] = Used + BaseUsed.x;
+    }
+};

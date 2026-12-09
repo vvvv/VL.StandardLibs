@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 using Stride.Core;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -51,7 +51,7 @@ namespace VL.Stride.Rendering
                             "Enabled"
                     };
 
-                    foreach (var parameter in GetParameters(_effect))
+                    foreach (var parameter in GetParameters(_effect, shaderMetadata))
                     {
                         _inputs.Add(CreatePinDescription(in parameter, usedNames, shaderMetadata));
                     }
