@@ -1,0 +1,229 @@
+doc version="2026.8.0-0357-ge09ed63da9"
+dep nuget VL.CoreLib
+dep nuget VL.Skia
+
+application {
+    // Click in the renderer to place circles >
+    node renderer = Graphics.Skia.Renderer[Bounds: (4219, 812, 305, 267), `Bound to Document`: True, `Always On Top`: False, `Extend Into Title Bar`: False, Color: (0.25, 0.25, 0.25, 1) as RGBA]
+    operation Create() {
+    }
+    operation Update() {
+        node console = Graphics.Skia.Console[]
+        node mouseState = IO.Mouse.MouseState[`Mouse Device`: console.Mouse]
+        node particleSimulation = Main.ParticleSimulation[`Left Pressed`: mouseState.`Left Pressed`, `Right Pressed`: mouseState.`Right Pressed`, `Position In World`: mouseState.`Position In World`]
+        node group = Graphics.Skia.Group[Input: console, `Input 2`: particleSimulation]
+        node camera = Graphics.Skia.Transform.Camera[Input: group]
+        renderer[Input: camera]
+    }
+
+    layout {
+        pad `comment#1`  510,107,231,71  valuebox[fontsize=16,stringtype=Comment]
+        node console  187,190,85,19
+        node mouseState  207,220,185,19
+        node particleSimulation  207,280,97,19
+        node group  187,334,65,19
+        node camera  187,383,125,19
+        node renderer  187,440,185,19  hidden[Bounds, `Bound to Document`, `Always On Top`, `Extend Into Title Bar`]
+    }
+}
+
+definitions {
+    layout {
+        record Particle  200,100
+        process ParticleSimulation  200,190
+    }
+}
+
+record Main.Particle {
+    processNode = Create, Update, GetCircle
+    field Position as Vector2
+    field Radius
+    field Speed
+    operation Create(Position, Radius) {
+        this.Position = Position
+        this.Radius = Radius
+    }
+    operation Update(Others, `Particle Index`) {
+        acc acc1 = default
+        // push away from overlapping other particle
+        foreach1 = foreach input in Others {
+            on Update(Index) {
+                node op = Index != `Particle Index`
+                if1 = if op.Result {
+                        node radius = Main.Particle.Radius(Input: input)
+                        node op2 = radius.Radius + this.Radius
+                        node position = Main.Particle.Position(Input: input)
+                        node distance = Math.Distance(Input: this.Position, `Input 2`: position.Position)
+                        node mapClamp = Math.Ranges.MapClamp(Input: distance.Result, `Input Minimum`: op2, `Output Maximum`: 1 as float)
+                        node op3 = this.Position - position.Position
+                        node op4 = Math.`* (Scale)`(Input: op3, Scalar: mapClamp)
+                        node op5 = op4 + acc1
+                        acc1 = op5
+                }
+            }
+        }
+        node op6 = this.Speed + acc1
+        data Damping = 0.42 as float
+        node op7 = Math.`* (Scale)`(Input: op6, Scalar: Damping)
+        this.Speed = op7
+        node op8 = this.Position + op7
+        this.Position = op8
+    }
+    operation GetCircle() -> (Output) {
+        node circle = `2D`.Circle.`Circle (Join)`(Center: this.Position, Radius: this.Radius)
+        Output = circle
+    }
+    operation Position() -> (Position) {
+        Position = this.Position
+    }
+    operation SetRadius(Radius) {
+        this.Radius = Radius
+    }
+    operation Radius() -> (Radius) {
+        Radius = this.Radius
+    }
+    operation SetSpeed(Speed) {
+        this.Speed = Speed
+    }
+    operation Speed() -> (Speed) {
+        Speed = this.Speed
+    }
+
+    layout {
+        input `Position@Create`  287,-19
+        input `Radius@Create`  379,-19
+        pad `this.Radius`  933,-19
+        pad `this.Position`  896,11
+        pad `this.Position`#2  287,17
+        pad `this.Radius`#2  379,17
+        node circle  894,50,42,26
+        input `Radius@SetRadius`  751,58
+        pad `this.Position`#3  611,88
+        pad `this.Radius`#3  751,88
+        output `Position@Position`  611,118
+        output `Radius@Radius`  751,118
+        output `Output@GetCircle`  896,121
+        input `Particle Index@Update`  310,171
+        input `Speed@SetSpeed`  751,191
+        input `Others@Update`  378,201
+        pad `this.Speed`  751,221
+        region foreach1  238,229,304,432 {
+            border `input@top`  378,235
+            border `acc1@top`  513,235
+            input Index  252,251
+            node op  286,270,27,19
+            region if1  286,305,244,336 {
+                border `acc1@top`  513,311
+                node position  348,410,53,26
+                node radius  429,410,47,26
+                node distance  298,470,55,19
+                node op3  376,470,25,19
+                node op2  429,470,25,19
+                node mapClamp  396,520,85,19
+                node op4  376,560,25,19
+                node op5  491,602,25,19
+                border `acc1@bottom`  493,635
+                link `distance.Input` <- `this.Position`#4
+                link `op3.Input` <- `this.Position`#4
+                link `op2.Input 2` <- `this.Radius`#4
+            }
+            border `acc1@bottom`  493,655
+        }
+        output `Speed@Speed`  751,251
+        pad `this.Position`#4  208,421
+        pad `this.Radius`#4  587,421
+        pad `comment#1`  539,499,157,69  valuebox[fontsize=9,stringtype=Comment]
+        pad `this.Speed`#2  473,710
+        node op6  471,730,25,19
+        pad `this.Position`#5  374,753
+        pad Damping  539,754,35,15  comment=Damping
+        node op7  471,771,25,19
+        node op8  372,800,25,19
+        pad `this.Speed`#3  473,821
+        pad `this.Position`#6  374,853
+        link `this.Position`#2 <- `Position@Create`
+        link `this.Radius`#2 <- `Radius@Create`
+        link `circle.Center` <- `this.Position`
+        link `circle.Radius` <- `this.Radius`
+        link `this.Radius`#3 <- `Radius@SetRadius`
+        link `Position@Position` <- `this.Position`#3
+        link `Radius@Radius` <- `this.Radius`#3
+        link `this.Speed` <- `Speed@SetSpeed`
+        link `Speed@Speed` <- `this.Speed`
+        link `op6.Input` <- `this.Speed`#2
+        link `op8.Input` <- `this.Position`#5
+        link `this.Speed`#3 <- op7
+        link `this.Position`#6 <- op8
+    }
+}
+
+process Main.ParticleSimulation {
+    processNode
+    field Particles
+    operation Create() {
+    }
+    operation Update(`Left Pressed`, `Right Pressed`, `Position In World`) -> (Output) {
+        // on right mouse down:
+        // start fresh
+        node clear = Collections.Spread.Clear(Input: this.Particles, Apply: `Right Pressed`)
+        acc acc1 = clear
+        // on left mouse down:
+        // create one particle per frame
+        if1 = if `Left Pressed` {
+                node random = Math.Generic.`Random (Centered)`(Center: `Position In World`, Width: (0.01, 0.01))
+                node random2 = Math.`Random (FromTo)`(From: 0.01 as float, To: 0.25 as float)
+                node `create` = Main.Particle.Create(Position: random, Radius: random2)
+                node add = Collections.Spread.Add(Input: acc1, Item: `create`)
+                acc1 = add
+        }
+        foreach1 = foreach input in acc1 {
+            on Update(Index) {
+                // update all particles
+                node `update` = Main.Particle.Update(Input: input, Others: acc1, `Particle Index`: Index)
+                node getCircle = Main.Particle.GetCircle(Input: `update`)
+                // draw all particles
+                node circle = Graphics.Skia.Layers.`Circle (Circle)`[Circle: getCircle]
+                yield result = `update`
+                yield result2 = circle
+            }
+        }
+        this.Particles = foreach1.result
+        node group = Graphics.Skia.`Group (Spectral)`[Input: foreach1.result2]
+        Output = group
+    }
+
+    layout {
+        input `Right Pressed@Update`  213,54
+        pad `this.Particles`  177,84
+        pad `comment#1`  -88,101,223,47  valuebox[fontsize=9,stringtype=Comment]
+        node clear  175,104,41,26
+        input `Left Pressed@Update`  35,184
+        input `Position In World@Update`  213,192
+        region if1  163,219,173,159 {
+            border `acc1@top`  177,225
+            node random  211,242,54,19
+            node random2  270,242,54,19
+            node `create`  211,281,46,26
+            node add  175,332,41,26
+            border `acc1@bottom`  177,372
+        }
+        pad `comment#2`  -88,226,223,47  valuebox[fontsize=9,stringtype=Comment]
+        region foreach1  163,432,274,202 {
+            border `input@top`  177,438
+            input Index  221,479
+            node `update`  175,505,49,26
+            pad `comment#1`  233,512,119,19  valuebox[fontsize=9,stringtype=Comment]
+            node getCircle  216,545,58,26
+            node circle  269,589,45,19
+            pad `comment#2`  311,596,107,19  valuebox[fontsize=9,stringtype=Comment]
+            border `result@bottom`  177,628
+            border `result2@bottom`  271,628
+        }
+        node group  269,660,45,19
+        pad `this.Particles`#2  177,669
+        output `Output@Update`  271,726
+        link `clear.Input` <- `this.Particles`
+        link `this.Particles`#2 <- `foreach1.result`
+    }
+}
+
