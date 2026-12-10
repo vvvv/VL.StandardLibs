@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 #if WINDOWS
 
 extern alias sw;
@@ -9,13 +9,17 @@ using System.Drawing;
 using System.Linq;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using VL.Core;
 using VL.Core.Commands;
+using VL.Core.Diagnostics;
 using VL.Core.Import;
 using VL.Lang.PublicAPI;
 using VL.Lib.Reactive;
 using VL.Skia;
+using SkiaSharp;
 using Keys = VL.Lib.IO.Keys;
 using sw::VL.Core.Windows;
 
@@ -121,6 +125,9 @@ public sealed class SkiaRendererNode : IDisposable
             Cursor.Show();
         };
 
+        // For the screenshots of vvvv's automation mode
+        _disposables.Add(CapturableWindows.Register(new CapturableWindow(this)));
+
         _renderer.Show();
         _renderer.Activate();
     }
@@ -206,6 +213,34 @@ public sealed class SkiaRendererNode : IDisposable
         }
 
         renderTime = _renderer.RenderTime;
+    }
+
+    /// <summary>
+    /// The window, rendered again into an image on its own thread (<see cref="SkiaRenderer.RenderToImage"/>).
+    /// </summary>
+    private sealed class CapturableWindow(SkiaRendererNode node) : ICapturableWindow
+    {
+        public string Title => node._lastTitle ?? "Skia";
+
+        public Task<byte[]?> CapturePngAsync(CancellationToken cancellationToken)
+        {
+            var png = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var form = node._renderer;
+            form.BeginInvoke(() =>
+            {
+                try
+                {
+                    using var image = form.RenderToImage();
+                    using var data = image?.Encode(SKEncodedImageFormat.Png, 100);
+                    png.TrySetResult(data?.ToArray());
+                }
+                catch (Exception e)
+                {
+                    png.TrySetException(e);
+                }
+            });
+            return png.Task.WaitAsync(cancellationToken);
+        }
     }
 
     public void Dispose()

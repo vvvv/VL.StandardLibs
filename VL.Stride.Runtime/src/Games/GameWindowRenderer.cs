@@ -9,7 +9,10 @@ using Stride.Input;
 using Stride.Rendering;
 using Stride.Rendering.Compositing;
 using System;
+using System.IO;
 using System.Reactive.Disposables;
+using System.Threading;
+using System.Threading.Tasks;
 using VL.Core.Utils;
 using VL.Stride.Graphics;
 using VL.Stride.Input;
@@ -33,6 +36,7 @@ namespace VL.Stride.Games
         private GraphicsPresenter savedPresenter;
         private bool beginDrawOk;
         private bool firstFramePresented;
+        private TaskCompletionSource<byte[]> pendingCapture;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="GameWindowRenderer" /> class.
@@ -118,6 +122,9 @@ namespace VL.Stride.Games
 
         protected override void Destroy()
         {
+            // A capture waits for a frame which won't come
+            Interlocked.Exchange(ref pendingCapture, null)?.TrySetException(new InvalidOperationException("The window was closed before its next frame."));
+
             if (InputSource != null)
             {
                 var inputManager = Services.GetService<InputManager>();
@@ -239,6 +246,58 @@ namespace VL.Stride.Games
             }
         }
 
+        /// <summary>
+        /// The next frame of the window as a PNG, taken from the back buffer before it is presented, so without the screen (<see cref="ToPng"/>).
+        /// For the screenshots of vvvv's automation mode.
+        /// </summary>
+        internal Task<byte[]> CaptureNextFrameAsync(CancellationToken cancellationToken)
+        {
+            var capture = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref pendingCapture, capture)?.TrySetCanceled();
+            return capture.Task.WaitAsync(cancellationToken);
+        }
+
+        /// <summary>
+        /// A back buffer as an 8-bit PNG. The formats a PNG can't have are drawn into one which it can: a float back buffer holds linear values,
+        /// which an sRGB target encodes; a 10-bit one holds them encoded already (gamma 2.2, or PQ for HDR10, whose picture then shows the
+        /// code values, not tone mapped), so they are kept as they are.
+        /// </summary>
+        internal static byte[] ToPng(GraphicsContext graphicsContext, Texture backBuffer)
+        {
+            var commandList = graphicsContext.CommandList;
+            var allocator = graphicsContext.Allocator;
+            // A shader can't read the back buffer of a swap chain: a copy of it first, resolved if it is multisampled
+            var copy = allocator.GetTemporaryTexture2D(backBuffer.ViewWidth, backBuffer.ViewHeight, backBuffer.Format, TextureFlags.ShaderResource);
+            var converted = default(Texture);
+            try
+            {
+                if (backBuffer.IsMultisample)
+                    commandList.CopyMultisample(backBuffer, 0, copy, 0);
+                else
+                    commandList.Copy(backBuffer, copy);
+
+                var image = copy;
+                if (backBuffer.Format is not (PixelFormat.R8G8B8A8_UNorm or PixelFormat.R8G8B8A8_UNorm_SRgb or PixelFormat.B8G8R8A8_UNorm or PixelFormat.B8G8R8A8_UNorm_SRgb))
+                {
+                    var format = backBuffer.Format is PixelFormat.R10G10B10A2_UNorm ? PixelFormat.R8G8B8A8_UNorm : PixelFormat.R8G8B8A8_UNorm_SRgb;
+                    converted = allocator.GetTemporaryTexture2D(backBuffer.ViewWidth, backBuffer.ViewHeight, format, TextureFlags.ShaderResource | TextureFlags.RenderTarget);
+                    commandList.SetRenderTargetAndViewport(null, converted);
+                    graphicsContext.DrawTexture(copy);
+                    image = converted;
+                }
+
+                using var stream = new MemoryStream();
+                image.Save(commandList, stream, ImageFileType.Png);
+                return stream.ToArray();
+            }
+            finally
+            {
+                allocator.ReleaseReference(copy);
+                if (converted != null)
+                    allocator.ReleaseReference(converted);
+            }
+        }
+
         // Called by VLGame at the very end to ensure that other game systems (like the GameProfilingSystem) were able to post their draw commands
         internal void Present()
         {
@@ -247,6 +306,18 @@ namespace VL.Stride.Games
                 // Perform end of frame presenter operations
                 var commandList = Game.GraphicsContext.CommandList;
                 Presenter.EndDraw(commandList, present: true);
+
+                if (Interlocked.Exchange(ref pendingCapture, null) is { } capture)
+                {
+                    try
+                    {
+                        capture.TrySetResult(ToPng(Game.GraphicsContext, Presenter.BackBuffer));
+                    }
+                    catch (Exception e)
+                    {
+                        capture.TrySetException(e);
+                    }
+                }
 
                 if (Presenter.BackBuffer != null)
                     commandList.ResourceBarrierTransition(Presenter.BackBuffer, GraphicsResourceState.Present);

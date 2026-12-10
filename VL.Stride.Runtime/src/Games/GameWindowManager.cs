@@ -1,4 +1,4 @@
-﻿using Stride.Core.Mathematics;
+using Stride.Core.Mathematics;
 using Stride.Engine;
 using Stride.Games;
 using Stride.Graphics;
@@ -6,6 +6,7 @@ using Stride.Input;
 using Stride.Rendering.Compositing;
 using System.ComponentModel;
 using VL.Core;
+using VL.Core.Diagnostics;
 using VL.Lib.Reactive;
 using VL.Stride.Games;
 using VL.Stride.Rendering;
@@ -58,7 +59,24 @@ public sealed class GameWindowManager : IDisposable
         window.IsMouseVisible = true;
         window.IsBorderLess = isBorderless;
         window.SetSize(new Int2((int)boundsInPixels.Width, (int)boundsInPixels.Height));
+
+        // For the screenshots of vvvv's automation mode
+        capturableWindow = CapturableWindows.Register(new CapturableWindow(gameWindowRenderer));
     }
+
+    private readonly IDisposable capturableWindow;
+
+    /// <summary>
+    /// The window, from its back buffer at the end of its next frame (<see cref="GameWindowRenderer.CaptureNextFrameAsync"/>).
+    /// </summary>
+#nullable enable
+    private sealed class CapturableWindow(GameWindowRenderer renderer) : ICapturableWindow
+    {
+        public string Title => renderer.Window?.Title ?? "Stride";
+
+        public async Task<byte[]?> CapturePngAsync(CancellationToken cancellationToken) => await renderer.CaptureNextFrameAsync(cancellationToken);
+    }
+#nullable restore
 
     [Fragment]
     public GameWindow Window => gameWindowRenderer.Window;
@@ -110,6 +128,7 @@ public sealed class GameWindowManager : IDisposable
 
     public void Dispose()
     {
+        capturableWindow.Dispose();
         gameWindowRenderer.Dispose();
     }
 }
