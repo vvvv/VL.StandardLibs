@@ -1,6 +1,8 @@
-﻿#nullable enable
+#nullable enable
 using System;
+using System.Collections.Generic;
 using System.Runtime.Versioning;
+using VL.Core.Diagnostics;
 using Windows.Win32.Graphics.Direct3D;
 using Windows.Win32.Graphics.Direct3D11;
 using EGLDeviceEXT = System.IntPtr;
@@ -122,6 +124,7 @@ namespace VL.Skia.Egl
 
             if (device is null)
                 throw new Exception("Failed to create D3D11 device");
+            D3D11Diagnostics.KeepDebugMessages((nint)device);
 
             try
             {
@@ -129,7 +132,10 @@ namespace VL.Skia.Egl
                 if (angleDevice == default)
                     throw new EglException("Failed to create EGL device");
 
-                return new EglDevice(angleDevice, device);
+                var eglDevice = new EglDevice(angleDevice, device);
+                // A device of its own (not one of a renderer like Stride's): for the stats of vvvv's automation mode
+                eglDevice.statistics = GraphicsDevices.Register(new DeviceStatistics((nint)device));
+                return eglDevice;
             }
             finally
             {
@@ -166,9 +172,27 @@ namespace VL.Skia.Egl
 
         internal ID3D11Device* D3D11Device => d3d11Device;
 
+        private IDisposable? statistics;
+
         protected override bool ReleaseHandle()
         {
+            statistics?.Dispose();
             return eglReleaseDeviceANGLE(handle);
+        }
+
+        /// <summary>
+        /// The D3D11 device ANGLE draws Skia with, when it is one of its own. ANGLE keeps no list of its resources: the D3D11 debug layer
+        /// reports them.
+        /// </summary>
+        private sealed class DeviceStatistics(nint device) : IGraphicsDeviceStatistics
+        {
+            public string Name => "Skia (ANGLE)";
+
+            public IReadOnlyDictionary<string, int> CountLiveResources() => System.Collections.Immutable.ImmutableDictionary<string, int>.Empty;
+
+            public GraphicsMemoryUsage? QueryMemoryUsage() => D3D11Diagnostics.QueryMemoryUsage(device);
+
+            public GraphicsDebugLayerReport? ReportDebugLayer() => D3D11Diagnostics.ReportDebugLayer(device);
         }
 
         // Helpful To debug memory leaks
