@@ -17,6 +17,7 @@ using Stride.Core.MicroThreading;
 using Stride.Core.Serialization.Contents;
 using Stride.Engine;
 using Stride.Graphics;
+using VL.Core.Diagnostics;
 
 namespace VL.Stride.Assets
 {
@@ -110,6 +111,8 @@ namespace VL.Stride.Assets
             if (isDisposed)
                 throw new ObjectDisposedException(nameof(RuntimeDatabase));
 
+            // Until the result is in the database, so that a program driving the editor waits for the asset (see BackgroundWork)
+            using var work = BackgroundWork.Begin($"building asset {asset.Location}");
             var buildUnit = new RuntimeBuildUnit(asset, CompilerContext, AssetDependenciesCompiler);
 
             try
