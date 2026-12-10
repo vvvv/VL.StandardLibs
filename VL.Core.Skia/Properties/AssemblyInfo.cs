@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 
 // All the general informaton including the version info is generated during build
@@ -11,4 +11,5 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("VL.Skia")]
 [assembly: InternalsVisibleTo("VL.Stride")]
 [assembly: InternalsVisibleTo("VL.Stride.Runtime")]
+[assembly: InternalsVisibleTo("VL.Stride.Runtime.Tests")]
 [assembly: InternalsVisibleTo("SkiaGraphEditor")]
