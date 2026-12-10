@@ -255,6 +255,9 @@ namespace VL.Stride.Assets
         {
             logger?.Debug($"Starting BuildAndReloadAssets for assets {string.Join(", ", assetList.Select(x => x.Location))}");
 
+            // Until the assets are built and loaded, so that a program driving the editor waits for them (see BackgroundWork)
+            using var work = VL.Core.Diagnostics.BackgroundWork.Begin($"loading assets {string.Join(", ", assetList.Select(x => x.Location))}");
+
             foreach (var ai in assetList)
             {
                 if (allAssets.TryGetValue(ai.Location.FullPath, out var assetWrapper))
