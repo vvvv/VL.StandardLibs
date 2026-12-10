@@ -10,7 +10,7 @@ shader Displace_TextureFX : FilterBase
     [Default(0.1, 0.1)]
     compose ComputeFloat2 OffsetScale;
 
-    float4 Filter(float4 tex0col)
+    override float4 Filter(float4 tex0col)
     {
         float4 offset = InTex1();
         float2 off = (offset.rg - Offset.Compute()) * OffsetScale.Compute(); 

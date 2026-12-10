@@ -27,7 +27,7 @@ shader Hatch_Line_TextureFX : FilterBase
         return float2(cos(a) * x.x+sin(a) * x.y, cos(a)*x.y - sin(a)*x.x);
     }
 
-    float4 Filter(float4 tex0col)
+    override float4 Filter(float4 tex0col)
     {
         float threshold = Threshold.Compute();
         float thickness = Thickness.Compute();

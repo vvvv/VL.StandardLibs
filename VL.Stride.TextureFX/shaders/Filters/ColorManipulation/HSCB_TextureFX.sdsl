@@ -21,7 +21,7 @@ shader HSCB_TextureFX : FilterBase
     [Default(0)]
     compose ComputeFloat Brightness;
 
-    float4 Filter(float4 tex0col)
+    override float4 Filter(float4 tex0col)
     {
         float4 c = tex0col;
         float3 h = base.RGBtoHSL(c.rgb);

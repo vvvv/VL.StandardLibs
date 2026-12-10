@@ -16,7 +16,7 @@ shader Posterize_RGB_TextureFX : FilterBase
         return (floor(c)-ph+saturate((frac(c)-.5)/(.00001+Smooth)+.5))/(max(Levels,0)+.000000001);
     }
 
-    float4 Filter(float4 tex0col)
+    override float4 Filter(float4 tex0col)
     {
         float4 c = tex0col;
         float2 vp = streams.TexCoord;

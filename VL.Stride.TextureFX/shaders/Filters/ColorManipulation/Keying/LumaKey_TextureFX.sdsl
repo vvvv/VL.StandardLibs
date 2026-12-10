@@ -7,7 +7,7 @@ shader LumaKey_TextureFX : KeyingBase
 {
     float LumaKey = 0.05f;
 
-    float CalcKeyDist(float4 col)
+    override float CalcKeyDist(float4 col)
     {
         return Luminance(col.rgb) - LumaKey;
     }

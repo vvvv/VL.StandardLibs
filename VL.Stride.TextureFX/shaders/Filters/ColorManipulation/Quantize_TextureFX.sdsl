@@ -20,7 +20,7 @@ shader Quantize_TextureFX : FilterBase
         return 0;
     }
 
-    float4 Filter(float4 tex0col)
+    override float4 Filter(float4 tex0col)
     {
         float4 stepSize = StepSize.Compute();
         float4 col = Quant(tex0col, 1 / stepSize);

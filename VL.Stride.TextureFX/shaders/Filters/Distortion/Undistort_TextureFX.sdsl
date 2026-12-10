@@ -8,7 +8,7 @@ shader Undistort_TextureFX : FilterBase
     float4 Distortion;
     float2 Resolution;
 
-    float4 Filter(float4 tex0col)
+    override float4 Filter(float4 tex0col)
     {
         float2 uv = Undistort(streams.TexCoord, FocalLength, PrincipalPoint, Distortion, Resolution);
         return Texture0.SampleLevel(Sampler0, uv, 0);
