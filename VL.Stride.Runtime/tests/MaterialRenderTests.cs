@@ -266,8 +266,8 @@ public class MaterialRenderTests
 
     /// <summary>
     /// Stride 4.4 doesn't compile a texture inside <c>cbuffer PerMaterial</c>: resources belong in an <c>rgroup</c> of the same name, here
-    /// <c>rgroup PerMaterial</c> (stride3d/stride#4298; from stride3d/stride#4312 on, the compiler reports it as SDSL0316). Up to Stride 4.3 the
-    /// resources of the block ended up in that resource group.
+    /// <c>rgroup PerMaterial</c>, and the compiler reports it as SDSL0316 (stride3d/stride#4298, fixed by stride3d/stride#4312). Up to Stride 4.3
+    /// the resources of the block ended up in that resource group.
     /// </summary>
     [Test, Category("StrideFacts")]
     public void Stride_TextureInCBufferPerMaterial_DoesNotCompile()
@@ -275,7 +275,7 @@ public class MaterialRenderTests
         const string shader = "ShaderFXColorTexture_InCBuffer_ShaderFX";
         var (effect, messages, _) = EffectShaderNodes.CreateEffectInstance("ShaderFXEffect", shader, StrideHarness.GetShaderMetadata(shader), StrideHarness.Services, StrideHarness.GraphicsDevice);
         effect?.Dispose();
-        Assert.That(messages.Single().Text, Does.Contain("opaque type"));
+        Assert.That(messages.Single().Text, Does.Contain("SDSL0316"));
     }
 
     void AssertTextureRendersBlack(string shader)
