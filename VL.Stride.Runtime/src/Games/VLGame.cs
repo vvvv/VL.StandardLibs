@@ -6,6 +6,7 @@ using Stride.Engine.Design;
 using Stride.Games;
 using Stride.Graphics;
 using Stride.Input;
+using Stride.Shaders.Compiler;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
@@ -47,6 +48,14 @@ namespace VL.Stride.Games
 
         internal readonly SchedulerSystem SchedulerSystem;
         public bool CaptureFrame { get; set; }
+
+        /// <summary>
+        /// Whether a frame waits for the effects it needs, instead of drawing without them while they compile in the background. Off by default,
+        /// so that the patch keeps running while effects compile. The command line flag --compile-effects-synchronously sets it (VL.Stride's
+        /// Initialization): the PatchRunner uses it to wait for the effects of a patch, their log messages and the frames drawn with them.
+        /// </summary>
+        public bool CompileEffectsSynchronously { get; set; }
+
         private bool captureInProgress;
         private readonly NodeFactoryRegistry NodeFactoryRegistry;
 
@@ -165,6 +174,8 @@ namespace VL.Stride.Games
 
             // Setup the effect compiler with our file provider so we can attach shader lookup paths per document
             EffectSystem.InstallEffectCompilerWithCustomPaths();
+            if (CompileEffectsSynchronously)
+                ((EffectCompilerCache)EffectSystem.Compiler).CompileEffectAsynchronously = false;
         }
 
         /// <summary>
