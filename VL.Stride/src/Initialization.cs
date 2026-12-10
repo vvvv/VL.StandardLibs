@@ -114,6 +114,9 @@ namespace VL.Stride.Lib
                 if (Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--debug-gpu"))
                     game.GraphicsDeviceManager.DeviceCreationFlags |= DeviceCreationFlags.Debug;
 
+                // --compile-effects-synchronously: frames wait for their effects to compile, see VLGame.CompileEffectsSynchronously
+                game.CompileEffectsSynchronously = Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--compile-effects-synchronously");
+
                 var assetBuildService = new AssetBuilderServiceScript();
                 game.Services.AddService(assetBuildService);
                 game.Services.AddService(appHost.Factory);
