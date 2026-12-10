@@ -36,6 +36,7 @@ namespace VL.Stride.Assets
         private Subject<ReloadingAsset> AssetBuilt = new Subject<ReloadingAsset>();
         private Subject<string> AssetRemoved = new Subject<string>();
         private CompositeDisposable subscriptions = new CompositeDisposable();
+        private readonly VL.Core.Diagnostics.BackgroundWorkGroup backgroundWork = new();
         public IObservable<Tuple<ReloadingAsset, object>> OnAssetBuilt { get; }
         private ConcurrentDictionary<string, AssetWrapperBase> allAssets = new ConcurrentDictionary<string, AssetWrapperBase>();
         public IReadOnlyCollection<KeyValuePair<string, AssetWrapperBase>> AllAssets => allAssets;
@@ -233,6 +234,7 @@ namespace VL.Stride.Assets
             Cleanup();
             subscriptions.Dispose();
             database.Dispose();
+            backgroundWork.Dispose();
         }
 
         private void Cleanup()
@@ -254,6 +256,10 @@ namespace VL.Stride.Assets
         public async Task<Dictionary<AssetItem, object>> BuildAndReloadAssetsInternal(List<AssetItem> assetList)
         {
             logger?.Debug($"Starting BuildAndReloadAssets for assets {string.Join(", ", assetList.Select(x => x.Location))}");
+
+            // Until the assets are built and loaded, so that a program driving the editor waits for them (see BackgroundWork). Through
+            // the group, as this runs as a script of the game, which Stride drops without going on when the game goes.
+            using var work = backgroundWork.Begin($"loading assets {string.Join(", ", assetList.Select(x => x.Location))}");
 
             foreach (var ai in assetList)
             {
