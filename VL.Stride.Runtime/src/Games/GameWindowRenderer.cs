@@ -9,7 +9,10 @@ using Stride.Input;
 using Stride.Rendering;
 using Stride.Rendering.Compositing;
 using System;
+using System.IO;
 using System.Reactive.Disposables;
+using System.Threading;
+using System.Threading.Tasks;
 using VL.Core.Utils;
 using VL.Stride.Graphics;
 using VL.Stride.Input;
@@ -33,6 +36,7 @@ namespace VL.Stride.Games
         private GraphicsPresenter savedPresenter;
         private bool beginDrawOk;
         private bool firstFramePresented;
+        private TaskCompletionSource<byte[]> pendingCapture;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="GameWindowRenderer" /> class.
@@ -239,6 +243,54 @@ namespace VL.Stride.Games
             }
         }
 
+        /// <summary>
+        /// The next frame of the window as a PNG, taken from the back buffer before it is presented, so without the screen: 8-bit sRGB, an
+        /// HDR back buffer is converted. For the screenshots of vvvv's automation mode.
+        /// </summary>
+        public Task<byte[]> CaptureNextFrameAsync(CancellationToken cancellationToken)
+        {
+            var capture = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Interlocked.Exchange(ref pendingCapture, capture)?.TrySetCanceled();
+            return capture.Task.WaitAsync(cancellationToken);
+        }
+
+        private byte[] CaptureBackBuffer(CommandList commandList)
+        {
+            var backBuffer = Presenter.BackBuffer;
+            var graphicsContext = Game.GraphicsContext;
+            var allocator = graphicsContext.Allocator;
+            // A shader can't read the back buffer of a swap chain: a copy of it first, resolved if it is multisampled
+            var copy = allocator.GetTemporaryTexture2D(backBuffer.ViewWidth, backBuffer.ViewHeight, backBuffer.Format, TextureFlags.ShaderResource);
+            var converted = default(Texture);
+            try
+            {
+                if (backBuffer.IsMultisample)
+                    commandList.CopyMultisample(backBuffer, 0, copy, 0);
+                else
+                    commandList.Copy(backBuffer, copy);
+
+                var image = copy;
+                if (backBuffer.Format.SizeInBytes() != 4)
+                {
+                    // An HDR back buffer holds linear values: drawn into an sRGB target, the hardware encodes them
+                    converted = allocator.GetTemporaryTexture2D(backBuffer.ViewWidth, backBuffer.ViewHeight, PixelFormat.R8G8B8A8_UNorm_SRgb, TextureFlags.ShaderResource | TextureFlags.RenderTarget);
+                    commandList.SetRenderTargetAndViewport(null, converted);
+                    graphicsContext.DrawTexture(copy);
+                    image = converted;
+                }
+
+                using var stream = new MemoryStream();
+                image.Save(commandList, stream, ImageFileType.Png);
+                return stream.ToArray();
+            }
+            finally
+            {
+                allocator.ReleaseReference(copy);
+                if (converted != null)
+                    allocator.ReleaseReference(converted);
+            }
+        }
+
         // Called by VLGame at the very end to ensure that other game systems (like the GameProfilingSystem) were able to post their draw commands
         internal void Present()
         {
@@ -247,6 +299,18 @@ namespace VL.Stride.Games
                 // Perform end of frame presenter operations
                 var commandList = Game.GraphicsContext.CommandList;
                 Presenter.EndDraw(commandList, present: true);
+
+                if (Interlocked.Exchange(ref pendingCapture, null) is { } capture)
+                {
+                    try
+                    {
+                        capture.TrySetResult(CaptureBackBuffer(commandList));
+                    }
+                    catch (Exception e)
+                    {
+                        capture.TrySetException(e);
+                    }
+                }
 
                 if (Presenter.BackBuffer != null)
                     commandList.ResourceBarrierTransition(Presenter.BackBuffer, GraphicsResourceState.Present);

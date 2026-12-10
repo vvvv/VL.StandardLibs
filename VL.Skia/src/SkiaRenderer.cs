@@ -1,7 +1,8 @@
-﻿#nullable enable
+#nullable enable
 
 #if WINDOWS
 extern alias sw;
+using SkiaSharp;
 using Stride.Core.Mathematics;
 using sw::System.Windows.Forms;
 using sw::VL.Skia;
@@ -278,6 +279,23 @@ namespace VL.Skia
                     RuntimeGraph.ReportException(exception);
                 }
             }, e.Graphics);
+        }
+
+        /// <summary>
+        /// Renders the layer into an image of the size of the window, as the window shows it, but without the window: also when it is
+        /// covered or the display is off (<see cref="OffscreenRendering.RenderToImage"/>). Call it on the thread of the window.
+        /// </summary>
+        /// <returns>A raster image the caller disposes; null when the window has no size or no layer yet.</returns>
+        public SKImage? RenderToImage()
+        {
+            if (!HasValidLayer || Input is null)
+                return null;
+
+            return RenderContextProvider.RenderToImage(ClientSize.Width, ClientSize.Height, this.LogicalToDeviceScalingFactor(), callerInfo =>
+            {
+                using var _ = FAppHost?.MakeCurrentIfNone();
+                Input?.Render(callerInfo);
+            });
         }
 
         private void OnNotification(INotification n)
