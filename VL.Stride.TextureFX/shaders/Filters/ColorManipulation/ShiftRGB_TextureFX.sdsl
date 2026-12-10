@@ -19,7 +19,7 @@ shader ShiftRGB_TextureFX : FilterBase
         return float4(base.HSVtoRGB(float3(Hue.Compute(),0,0) + base.RGBtoHSV(col)), 1);
     }
 
-    float4 Filter(float4 tex0col)
+    override float4 Filter(float4 tex0col)
     {
         float4 c = tex0col;
         float2 uv = streams.TexCoord;

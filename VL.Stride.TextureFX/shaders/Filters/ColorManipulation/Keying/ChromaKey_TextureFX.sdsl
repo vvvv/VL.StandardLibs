@@ -8,7 +8,7 @@ shader ChromaKey_TextureFX : KeyingBase
     [Default(0.05f, 0.63f, 0.14f, 1.0f)]
     compose ComputeColor ChromaKey;
 
-    float CalcKeyDist(float4 col)
+    override float CalcKeyDist(float4 col)
     {
         // convert to YUV
         float4 keyYuv = RGBAtoYUV(ChromaKey.Compute());
