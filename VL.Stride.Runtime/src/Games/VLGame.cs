@@ -13,7 +13,10 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Threading;
 using VL.Core;
+using VL.Core.Diagnostics;
 using VL.Lib.Basics.Video;
 using VL.Lib.Reactive;
 using VL.Stride.Core;
@@ -91,7 +94,21 @@ namespace VL.Stride.Games
         protected override void Destroy()
         {
             BeforeDestroy?.Invoke(this, EventArgs.Empty);
-            base.Destroy();
+            // The native device is held over Stride's release of it, so that what outlived the game on it can be seen when the statistics
+            // are unregistered (GraphicsDevices.Released)
+            var nativeDevice = deviceStatistics is not null && GraphicsDevice is not null ? ((IGraphicsDeviceProvider)this).NativePointer : 0;
+            if (nativeDevice != 0)
+                Marshal.AddRef(nativeDevice);
+            try
+            {
+                base.Destroy();
+            }
+            finally
+            {
+                deviceStatistics?.Release(nativeDevice);
+                if (nativeDevice != 0)
+                    Marshal.Release(nativeDevice);
+            }
         }
 
         public TimeSpan ElapsedUserTime;
@@ -176,6 +193,57 @@ namespace VL.Stride.Games
             EffectSystem.InstallEffectCompilerWithCustomPaths();
             if (CompileEffectsSynchronously)
                 ((EffectCompilerCache)EffectSystem.Compiler).CompileEffectAsynchronously = false;
+
+            // For the stats of vvvv's automation mode
+            deviceStatistics = new DeviceStatistics(this);
+        }
+
+        private DeviceStatistics deviceStatistics;
+
+        /// <summary>
+        /// Stride's device: its resources as Stride keeps them (<c>GraphicsDevice.Resources</c>), by type.
+        /// </summary>
+        private sealed class DeviceStatistics : IGraphicsDeviceStatistics
+        {
+            private readonly VLGame game;
+            private readonly IDisposable registration;
+            private nint releasedDevice;
+
+            public DeviceStatistics(VLGame game)
+            {
+                this.game = game;
+                registration = GraphicsDevices.Register(this);
+            }
+
+            public string Name => "Stride";
+
+            // Created where the game runs: Stride reads the messages of the debug layer at the end of each of its frames
+            public SynchronizationContext RenderContext { get; } = SynchronizationContext.Current;
+
+            // While it is released, the device which the game held over its release
+            private nint NativeDevice => releasedDevice != 0 ? releasedDevice : game.GraphicsDevice is null ? 0 : ((IGraphicsDeviceProvider)game).NativePointer;
+
+            public GraphicsMemoryUsage QueryMemoryUsage() => NativeDevice is not 0 and var device ? VL.Skia.Egl.D3D11Diagnostics.QueryMemoryUsage(device) : null;
+
+            public GraphicsDebugLayerReport ReportDebugLayer() => NativeDevice is not 0 and var device ? VL.Skia.Egl.D3D11Diagnostics.ReportDebugLayer(device) : null;
+
+            public IReadOnlyDictionary<string, int> CountLiveResources()
+            {
+                if (releasedDevice != 0 || game.GraphicsDevice?.Resources is not { } resources)
+                    return ImmutableDictionary<string, int>.Empty;
+                lock (resources)
+                    return resources.GroupBy(r => r.GetType().Name).ToDictionary(g => g.Key, g => g.Count());
+            }
+
+            /// <summary>
+            /// Unregisters after Stride released the device: the native device, which the caller still holds, stays reachable meanwhile.
+            /// </summary>
+            public void Release(nint nativeDevice)
+            {
+                releasedDevice = nativeDevice;
+                registration.Dispose();
+                releasedDevice = 0;
+            }
         }
 
         /// <summary>
