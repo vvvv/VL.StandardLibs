@@ -1,0 +1,21 @@
+/// The count of an append or counter buffer is a RWStructuredBuffer<uint> of one element (VL.Stride's BufferCounter), as SDSL
+/// has no hidden buffer counters. A shader appends and consumes with these functions and writes or reads the element at
+/// the index they return.
+shader BufferCounter
+{
+    /// Reserves the next element: the index to write the appended element at.
+    uint AppendIndex(RWStructuredBuffer<uint> count)
+    {
+        uint index;
+        InterlockedAdd(count[0], 1, index);
+        return index;
+    }
+
+    /// Takes the last element: the index to read the consumed element from. Only call it while the count is above 0.
+    uint ConsumeIndex(RWStructuredBuffer<uint> count)
+    {
+        uint previous;
+        InterlockedAdd(count[0], -1, previous);
+        return previous - 1;
+    }
+};

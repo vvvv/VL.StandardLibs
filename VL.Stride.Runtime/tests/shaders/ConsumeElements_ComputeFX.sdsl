@@ -1,0 +1,12 @@
+// Each thread consumes an element of Elements, through the count of Elements (BufferCounter), and writes it to Consumed
+shader ConsumeElements_ComputeFX : ComputeShaderBase, BufferCounter
+{
+    RWStructuredBuffer<uint> Elements;
+    RWStructuredBuffer<uint> ElementsCount;
+    RWStructuredBuffer<uint> Consumed;
+
+    override void Compute()
+    {
+        Consumed[streams.DispatchThreadId.x] = Elements[ConsumeIndex(ElementsCount)];
+    }
+};

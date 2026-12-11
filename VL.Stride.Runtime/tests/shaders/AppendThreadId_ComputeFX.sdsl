@@ -1,0 +1,11 @@
+// Each thread appends its id to Elements, through the count of Elements (BufferCounter)
+shader AppendThreadId_ComputeFX : ComputeShaderBase, BufferCounter
+{
+    RWStructuredBuffer<uint> Elements;
+    RWStructuredBuffer<uint> ElementsCount;
+
+    override void Compute()
+    {
+        Elements[AppendIndex(ElementsCount)] = streams.DispatchThreadId.x;
+    }
+};

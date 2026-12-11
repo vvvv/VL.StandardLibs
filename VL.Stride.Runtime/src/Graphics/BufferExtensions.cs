@@ -18,11 +18,24 @@ using VL.Stride.Engine;
 
 namespace VL.Stride.Graphics
 {
+    /// <summary>
+    /// The kind of a structured buffer.
+    /// </summary>
     public enum StructuredBufferType
     {
+        /// <summary>Not a structured buffer.</summary>
         None = BufferFlags.None,
+        /// <summary>A structured buffer.</summary>
         StructuredBuffer = BufferFlags.StructuredBuffer,
+        /// <summary>
+        /// A structured buffer with unordered access and a count of its own (<see cref="BufferCounter"/>), as SDSL has no hidden
+        /// buffer counters. Same as <see cref="StructuredCounterBuffer"/>.
+        /// </summary>
         StructuredAppendBuffer = BufferFlags.StructuredAppendBuffer,
+        /// <summary>
+        /// A structured buffer with unordered access and a count of its own (<see cref="BufferCounter"/>), as SDSL has no hidden
+        /// buffer counters. Same as <see cref="StructuredAppendBuffer"/>.
+        /// </summary>
         StructuredCounterBuffer = BufferFlags.StructuredCounterBuffer
     }
 
@@ -63,16 +76,44 @@ namespace VL.Stride.Graphics
             }
         }
 
+        // The bits of BufferFlags.StructuredAppendBuffer and StructuredCounterBuffer which ask Stride for a hidden counter
+        private const BufferFlags HiddenCounterFlags = (BufferFlags.StructuredAppendBuffer | BufferFlags.StructuredCounterBuffer) & ~(BufferFlags.StructuredBuffer | BufferFlags.UnorderedAccess);
+
+        /// <summary>
+        /// Creates a buffer. An append or counter buffer (<see cref="StructuredBufferType"/>) is made as a structured buffer with
+        /// unordered access and gets a count of its own (<see cref="BufferCounter"/>) instead of Stride's hidden counter.
+        /// </summary>
         public static Buffer New(GraphicsDevice graphicsDevice, BufferDescription description, BufferViewDescription viewDescription, IntPtr intialData)
         {
+            var counted = ((description.BufferFlags | viewDescription.Flags) & HiddenCounterFlags) != 0;
+            description.BufferFlags &= ~HiddenCounterFlags;
+
             var buffer = BufferCtor(graphicsDevice);
-            return InitializeFromImpl(buffer, in description, viewDescription.Flags, viewDescription.Format, intialData);
+            InitializeFromImpl(buffer, in description, viewDescription.Flags & ~HiddenCounterFlags, viewDescription.Format, intialData);
+            if (counted)
+                BufferCounter.MarkCounted(buffer);
+            return buffer;
 
             [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
             extern static Buffer BufferCtor(GraphicsDevice graphicsDevice);
 
             [UnsafeAccessor(UnsafeAccessorKind.Method, Name = nameof(InitializeFromImpl))]
             extern static Buffer InitializeFromImpl(Buffer buffer, in BufferDescription description, BufferFlags flags, PixelFormat viewFormat, nint data);
+        }
+
+        /// <summary>
+        /// Creates a buffer of <paramref name="elementCount"/> elements of <typeparamref name="T"/>, as Stride's Buffer.New does. An
+        /// append or counter buffer (<see cref="BufferFlags.StructuredAppendBuffer"/>, <see cref="BufferFlags.StructuredCounterBuffer"/>)
+        /// is made as a structured buffer with unordered access and gets a count of its own (<see cref="BufferCounter"/>) instead of
+        /// Stride's hidden counter.
+        /// </summary>
+        public static Buffer<T> New<T>(GraphicsDevice graphicsDevice, int elementCount, BufferFlags bufferFlags, GraphicsResourceUsage usage = GraphicsResourceUsage.Default)
+            where T : unmanaged
+        {
+            var buffer = Buffer.New<T>(graphicsDevice, elementCount, bufferFlags & ~HiddenCounterFlags, usage);
+            if ((bufferFlags & HiddenCounterFlags) != 0)
+                BufferCounter.MarkCounted(buffer);
+            return buffer;
         }
 
         internal static readonly PropertyKey<Buffer> ParentBuffer = new PropertyKey<Buffer>(nameof(ParentBuffer), typeof(Buffer));
@@ -128,6 +169,8 @@ namespace VL.Stride.Graphics
                 referencable.AddReference();
                 bufferView.Destroyed += (e, s) => referencable.Release();
             }
+
+            BufferCounter.ShareCounter(parentBuffer, bufferView);
 
             return bufferView;
 
