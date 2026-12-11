@@ -1,4 +1,4 @@
-﻿using Stride.Graphics;
+using Stride.Graphics;
 using System.Runtime.CompilerServices;
 
 namespace VL.Stride.Rendering
@@ -9,7 +9,7 @@ namespace VL.Stride.Rendering
         {
             UpdateSubresource(commandList, resource, subResourceIndex, databox);
 
-            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = nameof(UpdateSubresource))]
+            [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "UpdateSubResource")]
             extern static void UpdateSubresource(CommandList commandList, GraphicsResource resource, int subResourceIndex, DataBox databox);
         }
     }

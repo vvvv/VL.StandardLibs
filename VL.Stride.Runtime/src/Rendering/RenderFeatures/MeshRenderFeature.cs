@@ -1,4 +1,4 @@
-﻿// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Copyright (c) .NET Foundation and Contributors (https://dotnetfoundation.org/ & https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 
 using System.Threading;
@@ -125,7 +125,7 @@ namespace VL.Stride.Rendering
     public static class CommandListHelper
     {
         [UnsafeAccessor(UnsafeAccessorKind.Method, Name = nameof(PrepareDraw))]
-        extern static void PrepareDraw(this CommandList c);
+        extern static void PrepareDraw(this CommandList c, bool isDispatch = false);
 
         [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "get_NativeDeviceContext")]
         extern static ComPtr<ID3D11DeviceContext> NativeDeviceContext(this CommandList commandList);
