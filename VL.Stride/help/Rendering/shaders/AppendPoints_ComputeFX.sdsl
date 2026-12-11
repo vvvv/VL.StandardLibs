@@ -1,0 +1,43 @@
+[Summary("Appends the points of a grid where a noise is above a threshold to Points, through the count of Points (BufferCounter).")]
+shader AppendPoints_ComputeFX : ComputeShaderBase, BufferCounter
+{
+    RWStructuredBuffer<float4> Points;
+    RWStructuredBuffer<uint> PointsCount;   // bound to the count of Points by the node
+
+    int Resolution = 64;                    // grid cells per axis
+    float Threshold = 0.6;
+    float NoiseScale = 4.0;
+    float3 NoiseOffset;
+
+    float Hash(float3 p)
+    {
+        p = frac(p * 0.3183099 + 0.1) * 17.0;
+        return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
+    }
+
+    // Value noise between 0 and 1
+    float Noise(float3 p)
+    {
+        float3 i = floor(p);
+        float3 f = frac(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return lerp(
+            lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), f.x), lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), f.x), f.y),
+            lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x), lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y),
+            f.z);
+    }
+
+    override void Compute()
+    {
+        uint index = streams.DispatchThreadId.x;
+        uint resolution = (uint)Resolution;
+        if (index >= resolution * resolution * resolution)
+            return;
+
+        uint3 cell = uint3(index % resolution, index / resolution % resolution, index / (resolution * resolution));
+        float3 position = ((float3)cell + 0.5) / (float)resolution * 2.0 - 1.0;
+
+        if (Noise(position * NoiseScale + NoiseOffset) > Threshold)
+            Points[AppendIndex(PointsCount)] = float4(position, 1.0);
+    }
+};

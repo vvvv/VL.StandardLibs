@@ -1,0 +1,21 @@
+[Summary("Moves the appended points of Points into Vertices. Dispatched for the count of Points, it returns early past the count.")]
+shader MovePoints_ComputeFX : ComputeShaderBase, Global
+{
+    StructuredBuffer<float4> Points;
+    StructuredBuffer<uint> PointsCount;     // bound to the count of Points by the node
+    RWByteAddressBuffer Vertices;           // a raw view of the vertex buffer: 16 bytes per vertex
+
+    float Amplitude = 0.1;
+    float Frequency = 3.0;
+
+    override void Compute()
+    {
+        uint index = streams.DispatchThreadId.x;
+        if (index >= PointsCount[0])
+            return;
+
+        float4 position = Points[index];
+        position.y += sin(Time * 2.0 + position.x * Frequency) * Amplitude;
+        Vertices.Store4(index * 16, asuint(position));
+    }
+};
