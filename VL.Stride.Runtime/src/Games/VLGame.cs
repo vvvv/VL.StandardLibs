@@ -59,6 +59,13 @@ namespace VL.Stride.Games
         /// </summary>
         public bool CompileEffectsSynchronously { get; set; }
 
+        /// <summary>
+        /// Whether all windows of the game present without waiting for vsync, whatever their present interval says. Off by default. The command
+        /// line flag --no-vsync sets it (VL.Stride's Initialization): test runs like the PatchRunner's must not depend on the display, and while
+        /// Windows has turned the displays off a present which waits for vsync takes about 250 ms. Set it before the game runs.
+        /// </summary>
+        public bool NoVSync { get; set; }
+
         private bool captureInProgress;
         private readonly NodeFactoryRegistry NodeFactoryRegistry;
 
@@ -186,6 +193,11 @@ namespace VL.Stride.Games
             Settings.RecordUsedEffects = false;
 
             base.Initialize();
+
+            // Every presenter of the device reads this tag before its own present interval. The device doesn't exist yet: the game creates it
+            // after Initialize, and may create it again
+            if (NoVSync)
+                GraphicsDeviceManager.DeviceCreated += (_, _) => GraphicsDeviceManager.GraphicsDevice.Tags.Set(GraphicsPresenter.ForcedPresentInterval, PresentInterval.Immediate);
 
             GameSystems.Add(SchedulerSystem);
 

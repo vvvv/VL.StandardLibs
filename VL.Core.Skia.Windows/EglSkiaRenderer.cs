@@ -13,6 +13,13 @@ namespace VL.Skia;
 
 internal sealed class EglSkiaRenderer : ISkiaRenderer
 {
+    /// <summary>
+    /// Whether the windows present without waiting for vsync, whatever their VSync says. The command line flag --no-vsync sets it: test runs
+    /// like the PatchRunner's must not depend on the display, and while Windows has turned the displays off a present which waits for vsync
+    /// takes about 250 ms.
+    /// </summary>
+    private static readonly bool s_noVSync = Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--no-vsync");
+
     private readonly RenderContextProvider renderContextProvider;
     private readonly RenderStopwatch stopwatch = new();
     private RenderContext? lastRenderContext;
@@ -35,6 +42,7 @@ internal sealed class EglSkiaRenderer : ISkiaRenderer
 
     public void Render(nint hwnd, int width, int height, float scaling, bool vsync, Action<CallerInfo> renderAction, Graphics? gdiTarget = null)
     {
+        vsync &= !s_noVSync;
         if (disposed)
             throw new ObjectDisposedException(nameof(EglSkiaRenderer));
         if (hwnd == 0 || width <= 0 || height <= 0)

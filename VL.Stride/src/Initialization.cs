@@ -116,6 +116,8 @@ namespace VL.Stride.Lib
 
                 // --compile-effects-synchronously: frames wait for their effects to compile, see VLGame.CompileEffectsSynchronously
                 game.CompileEffectsSynchronously = Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--compile-effects-synchronously");
+                // --no-vsync: the windows present without waiting for vsync, see VLGame.NoVSync
+                game.NoVSync = Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--no-vsync");
 
                 var assetBuildService = new AssetBuilderServiceScript();
                 game.Services.AddService(assetBuildService);
