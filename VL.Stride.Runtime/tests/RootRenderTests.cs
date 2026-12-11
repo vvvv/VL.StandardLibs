@@ -1,4 +1,4 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using Stride.Core;
 using Stride.Rendering.ComputeEffect;
 using Stride.Core.Mathematics;
@@ -76,6 +76,38 @@ public class RootRenderTests : StrideTestFixture
         RenderHarness.AssertPixel(Draw(effect), ValueA, "first value");
         node.Set("MyColor", ValueB);
         RenderHarness.AssertPixel(Draw(effect), ValueB, "changed value");
+    }
+
+    /// <summary>
+    /// An input with a key, like the WorldViewProjection node of ShaderFX, reads the value the parameters hold under that key. The matrix is
+    /// symmetric, so its first row is the same whether the shader reads it transposed or not.
+    /// </summary>
+    [Test]
+    public void TextureFXGraph_InputOfAKey()
+    {
+        var input = new InputValue<Matrix>(TransformationKeys.WorldViewProjection);
+        var firstRow = new Transform<Matrix, Vector4>("Transform", ShaderFXUtils.Constant(new Vector4(1, 0, 0, 0)).GetVarValue(), input);
+        var effect = StrideHarness.Own(ShaderGraph.ComposeShader(StrideHarness.GraphicsDevice, new Do<Vector4>(ShaderGraph.BuildFinalShaderGraph(firstRow), firstRow)));
+        effect.Initialize(RenderContext.GetShared(StrideHarness.Services));
+
+        effect.Parameters.Set(TransformationKeys.WorldViewProjection, new Matrix(
+            ValueA.X, ValueA.Y, ValueA.Z, ValueA.W,
+            ValueA.Y, 1, 0, 0,
+            ValueA.Z, 0, 1, 0,
+            ValueA.W, 0, 0, 1));
+        RenderHarness.AssertPixel(Draw(effect), ValueA, "first row of the matrix");
+    }
+
+    /// <summary>The same for a vector key.</summary>
+    [Test]
+    public void TextureFXGraph_InputOfAVectorKey()
+    {
+        var input = new InputValue<Vector4>(TransformationKeys.Eye);
+        var effect = StrideHarness.Own(ShaderGraph.ComposeShader(StrideHarness.GraphicsDevice, new Do<Vector4>(ShaderGraph.BuildFinalShaderGraph(input), input)));
+        effect.Initialize(RenderContext.GetShared(StrideHarness.Services));
+
+        effect.Parameters.Set(TransformationKeys.Eye, ValueB);
+        RenderHarness.AssertPixel(Draw(effect), ValueB, "the vector of the key");
     }
 
     [Test]
