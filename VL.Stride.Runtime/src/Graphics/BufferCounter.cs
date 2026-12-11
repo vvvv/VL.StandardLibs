@@ -3,6 +3,8 @@ using Stride.Core;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
 using System;
+using VL.Core;
+using VL.Lang;
 using Buffer = Stride.Graphics.Buffer;
 
 namespace VL.Stride.Graphics
@@ -18,9 +20,19 @@ namespace VL.Stride.Graphics
         private static readonly PropertyKey<Counter> CounterKey = new(nameof(CounterKey), typeof(BufferCounter));
 
         /// <summary>
+        /// What a node says about a buffer without count on one of its inputs.
+        /// </summary>
+        internal const string MissingCounterMessage = $"The buffer has no count. Only buffers made as {nameof(StructuredBufferType.StructuredAppendBuffer)} or {nameof(StructuredBufferType.StructuredCounterBuffer)} have one.";
+
+        /// <summary>
         /// The count of the buffer, created at 0 on the first call; null for a buffer not made as an append or counter buffer.
         /// </summary>
         public static Buffer? GetCounter(this Buffer buffer) => buffer.Tags.Get(CounterKey)?.Buffer;
+
+        /// <summary>
+        /// Whether the buffer has a count, without creating it.
+        /// </summary>
+        internal static bool HasCounter(this Buffer buffer) => buffer.Tags.Get(CounterKey) != null;
 
         /// <summary>
         /// Sets the count (0: empty) on the GPU timeline.
@@ -69,7 +81,7 @@ namespace VL.Stride.Graphics
 
         private static Buffer GetCounterOrThrow(Buffer buffer)
         {
-            return buffer.GetCounter() ?? throw new ArgumentException($"The buffer has no count. Only buffers made as {nameof(StructuredBufferType.StructuredAppendBuffer)} or {nameof(StructuredBufferType.StructuredCounterBuffer)} have one.", nameof(buffer));
+            return buffer.GetCounter() ?? throw new ArgumentException(MissingCounterMessage, nameof(buffer));
         }
 
         private sealed class Counter(GraphicsDevice device) : IDisposable
@@ -93,6 +105,33 @@ namespace VL.Stride.Graphics
                 buffer?.Dispose();
                 buffer = null;
             }
+        }
+    }
+
+    /// <summary>
+    /// A warning on a node while the buffer on one of its inputs has no count. The node skips what needs the count meanwhile.
+    /// </summary>
+    sealed class MissingCounterWarning(NodeContext nodeContext, string pinName) : IDisposable
+    {
+        private IDisposable? message;
+
+        /// <summary>
+        /// Shows the warning while <paramref name="buffer"/> is a buffer without count, removes it otherwise.
+        /// </summary>
+        public void Update(Buffer? buffer)
+        {
+            var missing = buffer != null && !buffer.HasCounter();
+            if (missing == message is not null)
+                return;
+
+            message?.Dispose();
+            message = missing ? nodeContext.AddPersistentMessage(MessageSeverity.Warning, $"{pinName}: {BufferCounter.MissingCounterMessage}") : null;
+        }
+
+        public void Dispose()
+        {
+            message?.Dispose();
+            message = null;
         }
     }
 }

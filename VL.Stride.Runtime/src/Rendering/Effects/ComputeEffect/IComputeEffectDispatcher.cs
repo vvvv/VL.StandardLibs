@@ -16,6 +16,13 @@ namespace VL.Stride.Rendering.ComputeEffect
         void UpdateParameters(ParameterCollection parameters, Int3 threadGroupSize);
 
         /// <summary>
+        /// Prepares the dispatch before the effect is bound, for example derives indirect args from a count.
+        /// </summary>
+        /// <param name="context">The render draw context.</param>
+        /// <param name="threadGroupSize">The thread group size as defined by the shader in the [numthreads(X, Y, Z)] attribute.</param>
+        void PrepareDispatch(RenderDrawContext context, Int3 threadGroupSize) { }
+
+        /// <summary>
         /// Dispatches the shader.
         /// </summary>
         /// <param name="context">The render draw context.</param>

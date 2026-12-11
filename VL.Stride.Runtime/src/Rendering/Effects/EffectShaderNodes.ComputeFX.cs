@@ -11,7 +11,9 @@ using System.Linq;
 using System.Reactive.Linq;
 using VL.Core;
 using VL.Model;
+using VL.Stride.Graphics;
 using VL.Stride.Rendering.ComputeEffect;
+using Buffer = Stride.Graphics.Buffer;
 using ComputeShaderBaseKeys = Stride.Rendering.ComputeEffect.ComputeShaderBaseKeys;
 using ServiceRegistry = VL.Core.ServiceRegistry;
 
@@ -83,6 +85,7 @@ namespace VL.Stride.Rendering
                             var mixinParams = BuildBaseMixin(shaderName, shaderMetadata, graphicsDevice, out var shaderMixinSource);
                             var effect = new VLComputeEffectShader(renderContext, shaderName, mixinParams);
                             var inputs = new List<IVLPin>();
+                            var parameterPins = new List<(ParameterPinDescription Description, IVLPin Pin)>();
                             var enabledInput = default(IVLPin);
                             foreach (var _input in _inputs)
                             {
@@ -94,14 +97,20 @@ namespace VL.Stride.Rendering
                                 else if (_input == _enabledInput)
                                     inputs.Add(enabledInput = nodeBuildContext.Input<bool>(v => effect.Enabled = v, effect.Enabled));
                                 else if (_input is ParameterPinDescription parameterPinDescription)
-                                    inputs.Add(parameterPinDescription.CreatePin(graphicsDevice, effect.Parameters));
+                                {
+                                    var pin = parameterPinDescription.CreatePin(graphicsDevice, effect.Parameters);
+                                    parameterPins.Add((parameterPinDescription, pin));
+                                    inputs.Add(pin);
+                                }
                             }
 
                             var compositionPins = inputs.OfType<ShaderFXPin>().ToList();
+                            var countPins = GetCountPins(parameterPins);
 
                             var effectOutput = nodeBuildContext.Output(() =>
                             {
                                 UpdateCompositions(compositionPins, graphicsDevice, effect.Parameters, shaderMixinSource, effect.Subscriptions);
+                                BindCounts(countPins, effect.Parameters);
 
                                 return effect;
                             });
@@ -119,6 +128,37 @@ namespace VL.Stride.Rendering
                         openEditorAction: () => OpenEditor(shaderMetadata)
                     );
                 });
+        }
+
+        /// <summary>
+        /// The pins of buffer members <c>&lt;Name&gt;Count</c> next to a buffer member <c>&lt;Name&gt;</c>, such as <c>ParticlesCount</c> next to
+        /// <c>Particles</c>: while not connected, the node binds them to the count of the buffer on <c>&lt;Name&gt;</c> (<see cref="BufferCounter"/>).
+        /// </summary>
+        internal static List<(IVLPin<Buffer> Buffer, IVLPin<Buffer> Count, ObjectParameterKey<Buffer> CountKey)> GetCountPins(List<(ParameterPinDescription Description, IVLPin Pin)> parameterPins)
+        {
+            var bufferPins = new Dictionary<string, (IVLPin<Buffer> Pin, ObjectParameterKey<Buffer> Key)>();
+            foreach (var (description, pin) in parameterPins)
+            {
+                if (description.Key is ObjectParameterKey<Buffer> key && pin is IVLPin<Buffer> bufferPin)
+                    bufferPins[key.Name] = (bufferPin, key);
+            }
+
+            var countPins = new List<(IVLPin<Buffer>, IVLPin<Buffer>, ObjectParameterKey<Buffer>)>();
+            foreach (var (name, (countPin, countKey)) in bufferPins)
+            {
+                if (name.EndsWith("Count", StringComparison.Ordinal) && bufferPins.TryGetValue(name[..^"Count".Length], out var buffer))
+                    countPins.Add((buffer.Pin, countPin, countKey));
+            }
+            return countPins;
+        }
+
+        /// <summary>
+        /// Binds each count pin of <see cref="GetCountPins"/>: a connected one wins, an unconnected one gets the count of its buffer.
+        /// </summary>
+        internal static void BindCounts(List<(IVLPin<Buffer> Buffer, IVLPin<Buffer> Count, ObjectParameterKey<Buffer> CountKey)> countPins, ParameterCollection parameters)
+        {
+            foreach (var (bufferPin, countPin, countKey) in countPins)
+                parameters.Set(countKey, (countPin.Value ?? bufferPin.Value?.GetCounter())!);
         }
     }
 }

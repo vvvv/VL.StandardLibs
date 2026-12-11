@@ -1,0 +1,11 @@
+// Counts the threads that run
+shader CountThreads_ComputeFX : ComputeShaderBase
+{
+    RWStructuredBuffer<uint> Ran;
+
+    override void Compute()
+    {
+        uint previous;
+        InterlockedAdd(Ran[0], 1, previous);
+    }
+};

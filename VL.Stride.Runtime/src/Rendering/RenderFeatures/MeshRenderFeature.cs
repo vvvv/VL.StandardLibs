@@ -143,8 +143,11 @@ namespace VL.Stride.Rendering
 
         public static CommandList DrawMesh(this CommandList commandList, MeshDraw drawData, int InstanceCount)
         {
+            if (drawData is MeshDrawIndirect { CanDraw: false })
+                return commandList;
+
             // Draw
-            if (drawData is MeshDrawIndirect drawDataIndirect && drawDataIndirect.DrawArgs != null)
+            if (drawData is MeshDrawIndirect drawDataIndirect && drawDataIndirect.GetDrawArgs(commandList, InstanceCount) is { } drawArgs)
             {
                 if (drawData.IndexBuffer == null)
                 {
@@ -153,10 +156,10 @@ namespace VL.Stride.Rendering
                     else
                         // TODO PR for Stride to fix commandList.DrawInstanced
                         // https://github.com/stride3d/stride/pull/2482
-                        DrawInstanced(commandList, drawDataIndirect.DrawArgs, 0); 
+                        DrawInstanced(commandList, drawArgs, 0); 
                 }
                 else
-                    commandList.DrawIndexedInstanced(drawDataIndirect.DrawArgs, 0);
+                    commandList.DrawIndexedInstanced(drawArgs, 0);
             }
             else
             {

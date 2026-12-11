@@ -1,4 +1,4 @@
-﻿using Stride.Core.Mathematics;
+using Stride.Core.Mathematics;
 using Stride.Graphics.GeometricPrimitives;
 using Stride.Rendering;
 using Stride.Rendering.ProceduralModels;
@@ -75,9 +75,11 @@ namespace VL.Stride.Rendering
             // Compute effect dispatchers
             var dispatchersCategory = $"{renderingAdvancedCategory}.ComputeEffect";
             // For DirectDispatcher see DirectComputeEffectDispatcher class
-            yield return factory.NewNode<IndirectComputeEffectDispatcher>(name: "IndirectDispatcher", category: renderingAdvancedCategory, copyOnWrite: false, hasStateOutput: false)
+            yield return factory.NewNode(name: "IndirectDispatcher", category: renderingAdvancedCategory, ctor: ctx => new IndirectComputeEffectDispatcher(ctx), copyOnWrite: false, hasStateOutput: false)
                 .AddCachedInput(nameof(IndirectComputeEffectDispatcher.ArgumentBuffer), x => x.ArgumentBuffer, (x, v) => x.ArgumentBuffer = v)
                 .AddCachedInput(nameof(IndirectComputeEffectDispatcher.OffsetInBytes), x => x.OffsetInBytes, (x, v) => x.OffsetInBytes = v)
+                .AddCachedInput("Counted Buffer", x => x.CountedBuffer, (x, v) => x.CountedBuffer = v,
+                    summary: "An append or counter buffer: the dispatch runs as many thread groups as cover its count, and the shader returns early when DispatchThreadId.x is at or above the count. If connected, the argument buffer is not used.")
                 .AddOutput<IComputeEffectDispatcher>("Output", x => x);
             // For CustomDispatcher see CustomComputeEffectDispatcher class
 

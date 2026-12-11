@@ -1,14 +1,16 @@
-﻿shader CalcDispatchArgs_ComputeFX : ComputeShaderBase
+﻿/// Derives the args of an indirect dispatch from the count of a buffer (VL.Stride's BufferCounter): as many thread groups as
+/// cover the count, none for an empty buffer. A shader dispatched with them returns early when DispatchThreadId.x is at or
+/// above the count. IndirectDispatcher and CustomComputeDispatcher run it themselves for their Counted Buffer.
+shader CalcDispatchArgs_ComputeFX : ComputeShaderBase
 {
-    Buffer<float4> CounterBuffer;
-    RWBuffer<uint> ArgsBuffer;
-
-    int ThreadGroupSize = 64;
+    StructuredBuffer<uint> Count;   // the count of a buffer (BufferCounter)
+    RWBuffer<uint> Args;            // a dispatch: thread groups X, Y, Z
+    uint ThreadGroupSize = 64;
 
     override void Compute()
     {
-        ArgsBuffer[0] = max((ArgsBuffer[0] + ThreadGroupSize - 1) / ThreadGroupSize, 1);
-        ArgsBuffer[1] = max((ArgsBuffer[1] + ThreadGroupSize - 1) / ThreadGroupSize, 1);
-        ArgsBuffer[2] = max((ArgsBuffer[2] + ThreadGroupSize - 1) / ThreadGroupSize, 1);
-    }   
+        Args[0] = (Count[0] + ThreadGroupSize - 1) / ThreadGroupSize;
+        Args[1] = 1;
+        Args[2] = 1;
+    }
 };

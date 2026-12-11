@@ -16,10 +16,11 @@ using Buffer = Stride.Graphics.Buffer;
 namespace VL.Stride.Graphics
 {
     /// <summary>
-    /// Can be used to copy a buffer counter into it with CopyCounter and as argument buffer for indirect dispatch.
+    /// An argument buffer for indirect dispatch, for manual args: CopyCounterRenderer copies the count of an append or counter buffer into it.
+    /// IndirectDispatcher and CustomComputeDispatcher derive their args from the count of a buffer on their Counted Buffer input by themselves.
     /// </summary>
     /// <remarks>
-    /// Contains 3 unsiged integers for ThreadGroupCountX/Y/Z, all default to 1. Use the CalcDispatchArgs shader to fill the 3 values depending on a given thread group size.
+    /// Contains 3 unsiged integers for ThreadGroupCountX/Y/Z, all default to 1. The CalcDispatchArgs shader fills them from a count and a thread group size.
     /// </remarks>
     [ProcessNode(Category = "Stride.Buffers.Advanced", FragmentSelection = FragmentSelection.Explicit)]
     public sealed class DispatchArgsBuffer : IDisposable
@@ -42,7 +43,8 @@ namespace VL.Stride.Graphics
     }
 
     /// <summary>
-    /// Can be used to copy a buffer counter into it with CopyCounter and as argument buffer for indirect draw.
+    /// An argument buffer for indirect draw, for manual args: CopyCounterRenderer copies the count of an append or counter buffer into it.
+    /// DynamicBufferMesh and MeshDrawIndirect derive their args from the count of a buffer on their Counted Buffer input by themselves.
     /// </summary>
     /// <remarks>
     /// Contains 4 unsiged integers, their meaning and defaults are:
@@ -72,7 +74,8 @@ namespace VL.Stride.Graphics
     }
 
     /// <summary>
-    /// Can be used to copy a buffer counter into it with CopyCounter and as argument buffer for indirect indexed draw.
+    /// An argument buffer for indirect indexed draw, for manual args: CopyCounterRenderer copies the count of an append or counter buffer into it.
+    /// DynamicBufferMesh and MeshDrawIndirect derive their args from the count of a buffer on their Counted Buffer input by themselves.
     /// </summary>
     /// <remarks>
     /// Contains 5 unsiged integers, their meaning and defaults are:
@@ -103,7 +106,8 @@ namespace VL.Stride.Graphics
     }
 
     /// <summary>
-    /// Can be used to copy a buffer counter into it with CopyCounter and as argument buffer for indirect indexed draw.
+    /// An argument buffer for indirect indexed draw, for manual args: CopyCounterRenderer copies the count of an append or counter buffer into it.
+    /// DynamicBufferMesh and MeshDrawIndirect derive their args from the count of a buffer on their Counted Buffer input by themselves.
     /// </summary>
     /// <remarks>
     /// Contains 5 unsiged integers, their meaning and defaults are:

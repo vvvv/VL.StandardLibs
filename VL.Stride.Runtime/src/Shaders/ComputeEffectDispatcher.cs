@@ -12,6 +12,8 @@ using Buffer = Stride.Graphics.Buffer;
 using System.Reactive.Disposables;
 using Stride.Core;
 using ComputeShaderBaseKeys = Stride.Rendering.ComputeEffect.ComputeShaderBaseKeys;
+using VL.Stride.Graphics;
+using VL.Stride.Rendering.ComputeEffect;
 
 namespace VL.Stride.Shaders
 {
@@ -25,6 +27,7 @@ namespace VL.Stride.Shaders
             : base(context, null)
         {
             Subscriptions.DisposeBy(this);
+            argsFromCount.DisposeBy(this);
 
             pipelineState = new MutablePipelineState(context.GraphicsDevice);
 
@@ -67,6 +70,15 @@ namespace VL.Stride.Shaders
         public bool IsIndirect { get; set; }
         public Buffer IndirectArgsBuffer { get; set; }
         public int ArgsBufferAlignedByteOffset { get; set; }
+
+        /// <summary>
+        /// An append or counter buffer: the dispatch runs as many thread groups as cover its count, in args derived right before
+        /// the dispatch. If set, the indirect args buffer is not used.
+        /// </summary>
+        public Buffer CountedBuffer { get; set; }
+
+        private readonly DispatchArgsFromCount argsFromCount = new();
+        private bool hasArgsFromCount;
 
         /// <summary>
         /// Sets the default parameters (called at constructor time and if <see cref="DrawEffect.Reset"/> is called)
@@ -142,6 +154,11 @@ namespace VL.Stride.Shaders
                 return;
             }
 
+            // The args pass runs before this effect's pipeline is set
+            hasArgsFromCount = CountedBuffer != null && argsFromCount.Update(context, CountedBuffer, ThreadNumbers.X);
+            if (CountedBuffer != null && !hasArgsFromCount)
+                LastError = $"Counted Buffer: {BufferCounter.MissingCounterMessage}";
+
             // Apply pipeline state
             var commandList = context.CommandList;
             commandList.SetPipelineState(pipelineState.CurrentState);
@@ -168,7 +185,12 @@ namespace VL.Stride.Shaders
                 EffectInstance.Apply(drawRenderDrawContext.GraphicsContext);
 
                 // Dispatch compute shader
-                if (IsIndirect)
+                if (CountedBuffer != null)
+                {
+                    if (hasArgsFromCount)
+                        drawCommandList.DispatchIndirect(argsFromCount.Args, 0);
+                }
+                else if (IsIndirect)
                     drawCommandList.DispatchIndirect(IndirectArgsBuffer, ArgsBufferAlignedByteOffset);
                 else
                     drawCommandList.Dispatch(ThreadGroupCounts.X, ThreadGroupCounts.Y, ThreadGroupCounts.Z);

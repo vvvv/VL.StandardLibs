@@ -2,7 +2,11 @@
 using Stride.Core.Mathematics;
 using Stride.Graphics;
 using Stride.Rendering;
+using System;
 using System.ComponentModel;
+using VL.Core;
+using VL.Model;
+using VL.Stride.Graphics;
 using VL.Stride.Rendering;
 using Buffer = Stride.Graphics.Buffer;
 
@@ -11,25 +15,22 @@ using Buffer = Stride.Graphics.Buffer;
 namespace VL.Stride.Rendering
 {
     /// <summary>
-    /// Creates a mesh drawing the vertices of a vertex buffer, optionally through an index buffer and with the arguments of an args buffer.
+    /// Creates a mesh drawing the vertices of a vertex buffer, optionally through an index buffer, and indirectly with the
+    /// count of a counted buffer or with the arguments of an args buffer.
     /// </summary>
     [ProcessNode(Category = "Stride.Models.Meshes", FragmentSelection = FragmentSelection.Explicit)]
-    public sealed class DynamicBufferMesh
+    public sealed class DynamicBufferMesh : IDisposable
     {
         private static readonly BoundingBox unitBoundingBox = new(new Vector3(-0.5f), new Vector3(0.5f));
 
-        private Buffer? vertexBuffer;
-        private VertexDeclaration? vertexDeclaration;
-        private PrimitiveType topology;
-        private Buffer? indices;
-        private bool is32Bit;
-        private Buffer? drawArgsBuffer;
-        private bool initialized;
+        private readonly MissingCounterWarning missingCounterWarning;
+        private Inputs? inputs;
         private Mesh? mesh;
 
         [Fragment]
-        public DynamicBufferMesh()
+        public DynamicBufferMesh([Pin(Visibility = PinVisibility.Hidden)] NodeContext nodeContext)
         {
+            missingCounterWarning = new(nodeContext, "Counted Buffer");
         }
 
         /// <param name="vertexBuffer">The vertex buffer, a buffer with the VertexBuffer flag.</param>
@@ -38,6 +39,8 @@ namespace VL.Stride.Rendering
         /// <param name="indices">An optional index buffer. If connected, the mesh draws the vertices it lists.</param>
         /// <param name="is32Bit">Whether the indices are 32 bit integers, otherwise 16 bit.</param>
         /// <param name="drawArgsBuffer">An optional args buffer. If connected, the mesh is drawn indirectly with its arguments.</param>
+        /// <param name="countedBuffer">An optional append or counter buffer. If connected, the mesh is drawn indirectly with its count in the count slot, and the draw args buffer is not used.</param>
+        /// <param name="countSlot">Whether the count of the counted buffer is the number of vertices (indices of an indexed mesh) or of instances.</param>
         [Fragment]
         public void Update(
             Buffer? vertexBuffer,
@@ -45,26 +48,22 @@ namespace VL.Stride.Rendering
             [DefaultValue(PrimitiveType.TriangleList)] PrimitiveType topology,
             Buffer? indices,
             [Pin(Name = "Is 32Bit"), DefaultValue(true)] bool is32Bit,
-            [Pin(Name = "DrawArgsBuffer")] Buffer? drawArgsBuffer)
+            [Pin(Name = "DrawArgsBuffer")] Buffer? drawArgsBuffer,
+            [Pin(Visibility = PinVisibility.Optional)] Buffer? countedBuffer,
+            [Pin(Visibility = PinVisibility.Optional), DefaultValue(CountSlot.Vertices)] CountSlot countSlot)
         {
-            var changed = !initialized
-                || vertexBuffer != this.vertexBuffer
-                || vertexDeclaration != this.vertexDeclaration
-                || topology != this.topology
-                || indices != this.indices
-                || is32Bit != this.is32Bit
-                || drawArgsBuffer != this.drawArgsBuffer;
+            missingCounterWarning.Update(countedBuffer);
 
-            initialized = true;
-            this.vertexBuffer = vertexBuffer;
-            this.vertexDeclaration = vertexDeclaration;
-            this.topology = topology;
-            this.indices = indices;
-            this.is32Bit = is32Bit;
-            this.drawArgsBuffer = drawArgsBuffer;
+            var newInputs = new Inputs(vertexBuffer, vertexDeclaration, topology, indices, is32Bit, drawArgsBuffer, countedBuffer, countSlot);
+            if (newInputs == inputs)
+                return;
 
-            if (changed && vertexBuffer != null && vertexDeclaration != null && (vertexBuffer.ViewFlags & BufferFlags.VertexBuffer) != 0)
-                mesh = CreateMesh(vertexBuffer, vertexDeclaration, topology, indices, is32Bit, drawArgsBuffer);
+            inputs = newInputs;
+            if (vertexBuffer != null && vertexDeclaration != null && (vertexBuffer.ViewFlags & BufferFlags.VertexBuffer) != 0)
+            {
+                DisposeDraw();
+                mesh = CreateMesh(newInputs, vertexBuffer, vertexDeclaration);
+            }
         }
 
         /// <returns>The mesh, or null until a vertex buffer and its vertex declaration are connected.</returns>
@@ -79,27 +78,40 @@ namespace VL.Stride.Rendering
             mesh?.BoundingBox = boundingBox;
         }
 
-        private static Mesh CreateMesh(Buffer vertexBuffer, VertexDeclaration vertexDeclaration, PrimitiveType topology, Buffer? indices, bool is32Bit, Buffer? drawArgsBuffer)
+        public void Dispose()
+        {
+            DisposeDraw();
+            missingCounterWarning.Dispose();
+        }
+
+        // The draw of a replaced mesh releases the args it owns for its counted buffer
+        private void DisposeDraw() => (mesh?.Draw as MeshDrawIndirect)?.Dispose();
+
+        private static Mesh CreateMesh(Inputs inputs, Buffer vertexBuffer, VertexDeclaration vertexDeclaration)
         {
             var vertexCount = vertexBuffer.SizeInBytes / vertexDeclaration.VertexStride;
             var draw = new MeshDrawIndirect()
             {
                 VertexBuffers = [new VertexBufferBinding(vertexBuffer, vertexDeclaration, vertexCount)],
-                PrimitiveType = topology,
+                PrimitiveType = inputs.Topology,
                 DrawCount = vertexCount,
+                DrawArgs = inputs.DrawArgsBuffer,
+                CountedBuffer = inputs.CountedBuffer,
+                CountSlot = inputs.CountSlot,
             };
 
-            if (indices != null)
+            if (inputs.Indices != null)
             {
-                var indexCount = indices.SizeInBytes / (is32Bit ? 4 : 2);
-                draw.IndexBuffer = new IndexBufferBinding(indices, is32Bit, indexCount);
+                var indexCount = inputs.Indices.SizeInBytes / (inputs.Is32Bit ? 4 : 2);
+                draw.IndexBuffer = new IndexBufferBinding(inputs.Indices, inputs.Is32Bit, indexCount);
                 draw.DrawCount = indexCount;
             }
 
-            if (drawArgsBuffer != null)
-                draw.DrawArgs = drawArgsBuffer;
-
             return new Mesh() { Draw = draw, BoundingBox = unitBoundingBox };
         }
+
+        private readonly record struct Inputs(
+            Buffer? VertexBuffer, VertexDeclaration? VertexDeclaration, PrimitiveType Topology, Buffer? Indices, bool Is32Bit,
+            Buffer? DrawArgsBuffer, Buffer? CountedBuffer, CountSlot CountSlot);
     }
 }

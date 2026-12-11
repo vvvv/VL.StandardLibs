@@ -1,4 +1,4 @@
-﻿using Stride.Core;
+using Stride.Core;
 using Stride.Core.Diagnostics;
 using Stride.Core.Mathematics;
 using Stride.Graphics;
@@ -188,6 +188,9 @@ namespace VL.Stride.Rendering.ComputeEffect
                     FRefreshTime = context.RenderContext.Time.Total + TimeSpan.FromSeconds(3);
                     return;
                 }
+
+                // A pass of the dispatcher, such as one deriving indirect args, runs before this effect is bound
+                Dispatcher?.PrepareDispatch(context, ThreadGroupSize);
 
                 // Clear render targets
                 context.CommandList.SetRenderTargets(null, []);

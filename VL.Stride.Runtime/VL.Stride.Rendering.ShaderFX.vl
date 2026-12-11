@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Document xmlns:p="property" xmlns:r="reflection" Id="IeOwK5mcmYGQCVIub1SUlp" LanguageVersion="2024.6.0-0234-ge10f5b367b" Version="0.128">
   <NugetDependency Id="QNDaxjZxapFM8KPBDLuO6H" Location="VL.CoreLib" />
   <Patch Id="G28kmfwtWsRPWb67PHzP5Y">
@@ -9681,6 +9681,16 @@
                 </Node>
                 <ControlPoint Id="KDNObt5a3jMMXxAtY6aiCm" Bounds="520,958" />
                 <ControlPoint Id="BgGbsy9bcnsQG8yhVVz36L" Bounds="541,1052" />
+                <Node Bounds="374,1156,107,22" Id="U0wJso3DVNmOxvLxgr2xpq">
+                  <p:NodeReference LastCategoryFullName="VL.Stride.Shaders.ComputeEffectDispatcher" LastDependency="VL.Stride.Runtime.dll">
+                    <Choice Kind="NodeFlag" Name="Node" Fixed="true" />
+                    <Choice Kind="OperationCallFlag" Name="SetCountedBuffer" />
+                  </p:NodeReference>
+                  <Pin Id="JOXiNPndsq9JTcbucsLDOh" Name="Input" Kind="StateInputPin" />
+                  <Pin Id="EsmFYUNCmgtSJelMUJGT7t" Name="Value" Kind="InputPin" />
+                  <Pin Id="DBmswEHTHkeHtuNVlb0SDM" Name="Output" Kind="StateOutputPin" />
+                </Node>
+                <ControlPoint Id="AjLKP8O6o5XKl5pLt7ul0k" Bounds="562,1140" />
                 <ControlPoint Id="BEJj8EDKF28MfpHRwjKFQX" Bounds="415,237" />
               </Canvas>
               <Slot Id="ICiWHIzbGdOMKuYutKPxyR" Name="Compute Dispatcher" />
@@ -9762,7 +9772,10 @@
               <Link Id="HPjuVfDHJgJMNGn26QY4u5" Ids="FWovuLq3f20PrHjE7eHgZ5,NdaFSrr3ndSM7NqQ09TbQd" />
               <Link Id="OIUyv9Bbx6kPyZ0KDMPgul" Ids="O6BYLwsMAqDN6SQ4Rxec4x,IjAyAL7xHzRNUSl8K9qdEq" />
               <Link Id="AKtTtjuC42pMqEylA8VHJK" Ids="VfYE44T9RoGNSdCzfHQVW3,O6BYLwsMAqDN6SQ4Rxec4x" IsHidden="true" />
-              <Link Id="DphtqeD03bTOiWtMkR5gcV" Ids="D9j4MyMyZIKNmz7CdlIai7,T965C3Q6NgGOj4Dh87fn60" />
+              <Link Id="DphtqeD03bTOiWtMkR5gcV" Ids="DBmswEHTHkeHtuNVlb0SDM,T965C3Q6NgGOj4Dh87fn60" />
+              <Link Id="DVpJqIE5HAfINqMG53HHPq" Ids="D9j4MyMyZIKNmz7CdlIai7,JOXiNPndsq9JTcbucsLDOh" />
+              <Link Id="EboboHGnqDFALhHrfnX293" Ids="AjLKP8O6o5XKl5pLt7ul0k,EsmFYUNCmgtSJelMUJGT7t" />
+              <Link Id="Bh3uTDVqggjOwjGxm46z54" Ids="Lb8nlly8fLTEtTVkvKRzQt,AjLKP8O6o5XKl5pLt7ul0k" IsHidden="true" />
               <Link Id="LbDJeRMONktMaEuXtP53Sr" Ids="AB48H8x2Z6yPemsBcGKepz,DvzyemZr9JrM73MMK8eN39" />
               <Link Id="G7Z2cYq9COkMjO75VnFXFW" Ids="KDNObt5a3jMMXxAtY6aiCm,UuTXckCXtp3LnqWuSif3Fc" />
               <Link Id="Ojdo0Gn7rf8OuIuA229kOB" Ids="TCYcj7TsrWbNQsumZtaB6Z,KDNObt5a3jMMXxAtY6aiCm" IsHidden="true" />
@@ -9792,6 +9805,7 @@
                 <Pin Id="VfYE44T9RoGNSdCzfHQVW3" Name="Is Indirect" Kind="InputPin" Bounds="491,905" />
                 <Pin Id="TCYcj7TsrWbNQsumZtaB6Z" Name="Indirect Args Buffer" Kind="InputPin" Bounds="520,958" />
                 <Pin Id="IMxThimPPKyO38YCyfGLuu" Name="Args Buffer Aligned Byte Offset" Kind="InputPin" Bounds="542,1052" />
+                <Pin Id="Lb8nlly8fLTEtTVkvKRzQt" Name="Counted Buffer" Kind="InputPin" Bounds="562,1140" Summary="An append or counter buffer: the dispatch runs as many thread groups as cover its count, and the shader returns early when DispatchThreadId.x is at or above the count. If connected, the indirect args buffer is not used." />
                 <Pin Id="Qh17BAvAr9kLbfzJ47iTsv" Name="Parameter Setter" Kind="InputPin" Summary="Gets called right before all dispatch calls." />
                 <Pin Id="EV1IfUfHPMwLKOBhrVOY4T" Name="Per Iteration Setter" Kind="InputPin" Summary="Get called right before the actual dispatch call per iteration, also for the first iteration." />
                 <Pin Id="E2hgbI7jCceM6bPRRVoNZm" Name="Iteration Count" Kind="InputPin" DefaultValue="1">
