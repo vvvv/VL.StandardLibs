@@ -444,18 +444,15 @@ namespace VL.Stride.Graphics
                 commandList.Copy(thisBuffer, stagingBuffer);
 
             var mappedResource = commandList.MapSubResource(stagingBuffer, 0, MapMode.Read, doNotWait, offsetInBytes, lengthInBytes);
-            
+
+            // Nothing is mapped while the GPU still uses the buffer and doNotWait is set: there is nothing to unmap either
+            if (mappedResource.DataBox.IsEmpty)
+                return false;
+
             try
             {
-                if (mappedResource.DataBox.DataPointer != IntPtr.Zero)
-                {
-                    fixed (void* pointer = toData)
-                        Unsafe.CopyBlockUnaligned(pointer, (void*)mappedResource.DataBox.DataPointer, (uint)toDataInBytes);
-                }
-                else
-                {
-                    return false;
-                }
+                fixed (void* pointer = toData)
+                    Unsafe.CopyBlockUnaligned(pointer, (void*)mappedResource.DataBox.DataPointer, (uint)toDataInBytes);
             }
             finally
             {
