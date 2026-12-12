@@ -228,23 +228,14 @@ namespace VL.Stride.Games
             {
                 this.game = game;
                 registration = GraphicsDevices.Register(this);
-                // Stride 4.3 doesn't read the debug layer's info queue (4.4 does, see RenderContext): the stats do, and it has to keep the errors
-                // of a whole patch until then.
-                // The game creates its device after Initialize, and may create it again.
-                game.GraphicsDeviceManager.DeviceCreated += (_, _) => KeepDebugMessages(game.GraphicsDeviceManager.GraphicsDevice);
-            }
-
-            // The game's own GraphicsDevice is set only after DeviceCreated
-            private static void KeepDebugMessages(GraphicsDevice device)
-            {
-                if (VL.Stride.Graphics.NativeInterop.TryGetNativeDevicePointer(device, GraphicsDeviceType.Direct3D11, out var nativeDevice))
-                    VL.Skia.Egl.D3D11Diagnostics.KeepDebugMessages(nativeDevice);
+                // Stride 4.4 drains the debug layer's info queue of its device itself, every frame, and logs what it reads ([GraphicsDebug]):
+                // its queue settings stay Stride's, and the device's errors reach the log, not the stats
             }
 
             public string Name => "Stride";
 
             // Created where the game runs: Stride 4.4 reads the messages of the debug layer at the end of each of its frames, so the stats read
-            // them there, between frames. With Stride 4.3, which doesn't read them, that costs only the hop.
+            // them there, between frames.
             public SynchronizationContext RenderContext { get; } = SynchronizationContext.Current;
 
             // While it is released, the device which the game held over its release
