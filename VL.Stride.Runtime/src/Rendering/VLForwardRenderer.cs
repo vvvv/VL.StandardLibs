@@ -1,4 +1,4 @@
-﻿// Copyright (c) Stride contributors (https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
+// Copyright (c) Stride contributors (https://stride3d.net) and Silicon Studio Corp. (https://www.siliconstudio.co.jp)
 // Distributed under the MIT license. See the LICENSE.md file in the project root for more information.
 using System;
 using System.Collections.Generic;
@@ -607,9 +607,6 @@ namespace VL.Stride.Rendering
                 using (drawContext.QueryManager.BeginProfile(Color.Green, CompositingProfilingKeys.GBuffer))
                 using (drawContext.PushRenderTargetsAndRestore())
                 {
-                    if (eyeIndex == 0)
-                        drawContext.CommandList.Clear(drawContext.CommandList.DepthStencilBuffer, DepthStencilClearOptions.DepthBuffer);
-
                     drawContext.CommandList.SetRenderTarget(drawContext.CommandList.DepthStencilBuffer, null);
 
                     // Draw [main view | z-prepass stage]
@@ -662,6 +659,8 @@ namespace VL.Stride.Rendering
                             depthStencilSRV = ResolveDepthAsSRV(drawContext);
 
                         var renderTargetSRV = ResolveRenderTargetAsSRV(drawContext);
+
+                        SetTransparentStageRenderTargets(drawContext);
 
                         renderSystem.Draw(drawContext, context.RenderView, TransparentRenderStage);
 
@@ -829,7 +828,7 @@ namespace VL.Stride.Rendering
                             var vrFullFrameSize = vrSettings.VRDevice.ActualRenderFrameSize;
                             var desiredRenderTargetSize = !hasPostEffects ? vrFullFrameSize : new Size2(vrFullFrameSize.Width / 2, vrFullFrameSize.Height);
                             if (hasPostEffects || desiredRenderTargetSize.Width != currentRenderTarget.Width || desiredRenderTargetSize.Height != currentRenderTarget.Height)
-                                drawContext.CommandList.SetRenderTargets(null, null); // force to create and bind a new render target
+                                drawContext.CommandList.SetRenderTargets([]); // force to create and bind a new render target
 
                             PrepareRenderTargets(drawContext, desiredRenderTargetSize);
 
@@ -913,8 +912,8 @@ namespace VL.Stride.Rendering
                         }
                     }
 
-                    //draw mirror to backbuffer (if size is matching and full viewport)
-                    if (vrSettings.CopyMirror && !isStereoscopic)
+                    // Draw the mirror to the output. Without post effects, a frame of the output's size was drawn into the output itself
+                    if (vrSettings.CopyMirror && !isStereoscopic && vrFullSurface != drawContext.CommandList.RenderTarget)
                     {
                         CopyOrScaleTexture(drawContext, vrFullSurface, drawContext.CommandList.RenderTarget, vrSettings.MirrorScaler);
                     }
@@ -1009,23 +1008,9 @@ namespace VL.Stride.Rendering
 
             foreach (var renderFeature in context.RenderContext.RenderSystem.RenderFeatures)
             {
-                if (!(renderFeature is RootEffectRenderFeature))
-                    continue;
-
-                var depthLogicalKey = ((RootEffectRenderFeature)renderFeature).CreateViewLogicalGroup("Depth");
-                var viewFeature = renderView.Features[renderFeature.Index];
-
-                // Copy ViewProjection to PerFrame cbuffer
-                foreach (var viewLayout in viewFeature.Layouts)
+                if (renderFeature is RootRenderFeature rootRenderFeature)
                 {
-                    var resourceGroup = viewLayout.Entries[renderView.Index].Resources;
-
-                    var depthLogicalGroup = viewLayout.GetLogicalGroup(depthLogicalKey);
-                    if (depthLogicalGroup.Hash == ObjectId.Empty)
-                        continue;
-
-                    // Might want to use ProcessLogicalGroup if more than 1 Recource
-                    resourceGroup.DescriptorSet.SetShaderResourceView(depthLogicalGroup.DescriptorSlotStart, depthStencilSRV);
+                    rootRenderFeature.BindPerViewShaderResource("Depth", renderView, depthStencilSRV);
                 }
             }
 
@@ -1043,6 +1028,19 @@ namespace VL.Stride.Rendering
             return depthStencilSRV;
         }
 
+        // Binds only as many targets as the transparent stage outputs; extra opaque MRT targets left bound by
+        // post-effects (e.g. SSLR) would exceed its render pass' attachment count and lose the device (#3251).
+        internal void SetTransparentStageRenderTargets(RenderDrawContext drawContext)
+        {
+            if (TransparentRenderStage == null)
+                return;
+
+            var commandList = drawContext.CommandList;
+            var declaredCount = TransparentRenderStage.Output.RenderTargetCount;
+            if (declaredCount >= 1 && commandList.RenderTargetCount > declaredCount)
+                commandList.SetRenderTargets(commandList.DepthStencilBuffer, commandList.RenderTargets.Slice(0, declaredCount));
+        }
+
         private Texture ResolveRenderTargetAsSRV(RenderDrawContext drawContext)
         {
             if (!BindOpaqueAsResourceDuringTransparentRendering)
@@ -1058,20 +1056,9 @@ namespace VL.Stride.Rendering
             var renderView = drawContext.RenderContext.RenderView;
             foreach (var renderFeature in drawContext.RenderContext.RenderSystem.RenderFeatures)
             {
-                if (!(renderFeature is RootEffectRenderFeature))
-                    continue;
-
-                var opaqueLogicalKey = ((RootEffectRenderFeature)renderFeature).CreateViewLogicalGroup("Opaque");
-                var viewFeature = renderView.Features[renderFeature.Index];
-
-                foreach (var viewLayout in viewFeature.Layouts)
+                if (renderFeature is RootRenderFeature rootRenderFeature)
                 {
-                    var opaqueLogicalRenderGroup = viewLayout.GetLogicalGroup(opaqueLogicalKey);
-                    if (opaqueLogicalRenderGroup.Hash == ObjectId.Empty)
-                        continue;
-
-                    var resourceGroup = viewLayout.Entries[renderView.Index].Resources;
-                    resourceGroup.DescriptorSet.SetShaderResourceView(opaqueLogicalRenderGroup.DescriptorSlotStart, renderTargetTexture);
+                    rootRenderFeature.BindPerViewShaderResource("Opaque", renderView, renderTargetTexture);
                 }
             }
 
@@ -1100,7 +1087,7 @@ namespace VL.Stride.Rendering
                     currentRenderTargets[index] = PushScopedResource(drawContext.GraphicsContext.Allocator.GetTemporaryTexture2D(textureDescription));
                 }
 
-                drawContext.CommandList.ResourceBarrierTransition(currentRenderTargets[index], GraphicsResourceState.RenderTarget);
+                drawContext.CommandList.ResourceBarrierTransition(currentRenderTargets[index], BarrierLayout.RenderTarget);
             }
 
             // Prepare depth buffer
@@ -1114,7 +1101,7 @@ namespace VL.Stride.Rendering
                 var textureDescription = TextureDescription.New2D(description.Width, description.Height, 1, description.Format, TextureFlags.DepthStencil | TextureFlags.ShaderResource, 1, GraphicsResourceUsage.Default, actualMultisampleCount);
                 currentDepthStencil = PushScopedResource(drawContext.GraphicsContext.Allocator.GetTemporaryTexture2D(textureDescription));
             }
-            drawContext.CommandList.ResourceBarrierTransition(currentDepthStencil, GraphicsResourceState.DepthWrite);
+            drawContext.CommandList.ResourceBarrierTransition(currentDepthStencil, BarrierLayout.DepthStencilWrite);
         }
 
         /// <summary>
