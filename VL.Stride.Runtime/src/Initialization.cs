@@ -60,7 +60,12 @@ namespace VL.Stride.Core
             var workingDir = AppWorkingDirectory.GetWorkingDirectoryForVVVVOrApp(null);
 #endif
             if (workingDir != null)
+            {
                 ((FileSystemProvider)VirtualFileSystem.ApplicationData).ChangeBasePath(Path.Combine(workingDir, "data"));
+                // Each vvvv running at the same time has its own: Stride 4.4 keeps the shaders and effects it compiled there, and one process
+                // must not read what another one is writing (the first vvvv's working directory is the one next to vvvv.exe, as before)
+                ((FileSystemProvider)VirtualFileSystem.ApplicationCache).ChangeBasePath(Path.Combine(workingDir, "cache"));
+            }
         }
 
         private void AppHost_PluginLoaded(object sender, PluginLoadedEventArgs args)
