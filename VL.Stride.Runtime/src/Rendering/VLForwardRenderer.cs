@@ -51,6 +51,12 @@ namespace VL.Stride.Rendering
         private PixelFormat drawDepthStencilFormat = DepthBufferFormat;
         private VRDeviceSystem vrSystem;
 
+        // True when viewDepthStencil holds the resolved depth of the multisampled depth buffer, for the current view
+        private bool msaaDepthResolved;
+
+        // True while nothing has written the multisampled depth buffer since it was resolved into viewDepthStencil
+        private bool msaaResolvedDepthIsCurrent;
+
         private readonly Logger logger = GlobalLogger.GetLogger(nameof(ForwardRenderer));
 
         private readonly List<Texture> currentRenderTargets = new List<Texture>();
@@ -604,14 +610,18 @@ namespace VL.Stride.Rendering
                 MSAAResolver.Resolve(drawContext, input, output);
             }
 
-            // Resolve depth buffer
+            // Resolve depth buffer, unless the depth resolved to be sampled is still current
             currentDepthStencilNonMSAA = viewDepthStencil;
-            MSAAResolver.Resolve(drawContext, currentDepthStencil, currentDepthStencilNonMSAA);
+            if (!msaaResolvedDepthIsCurrent)
+                MSAAResolver.Resolve(drawContext, currentDepthStencil, currentDepthStencilNonMSAA);
         }
 
         protected virtual void DrawView(RenderContext context, RenderDrawContext drawContext, int eyeIndex, int eyeCount, bool renderPostFX = true)
         {
             var renderSystem = context.RenderSystem;
+
+            msaaDepthResolved = false;
+            msaaResolvedDepthIsCurrent = false;
 
             PrepareVRConstantBuffer(context, eyeIndex, eyeCount);
 
@@ -681,6 +691,11 @@ namespace VL.Stride.Rendering
 
                         SetTransparentStageRenderTargets(drawContext);
 
+                        // A writable depth view is bound when the device has no read-only depth views, or after subsurface scattering
+                        var transparentDepth = drawContext.CommandList.DepthStencilBuffer;
+                        if (transparentDepth != null && !transparentDepth.IsDepthStencilReadOnly)
+                            msaaResolvedDepthIsCurrent = false;
+
                         renderSystem.Draw(drawContext, context.RenderView, TransparentRenderStage);
 
                         Context.Allocator.ReleaseReference(renderTargetSRV);
@@ -738,7 +753,7 @@ namespace VL.Stride.Rendering
                 }
 
                 // Free the depth texture since we won't need it anymore
-                if (depthStencilSRV != null)
+                if (depthStencilSRV != null && !msaaDepthResolved)
                 {
                     drawContext.Resolver.ReleaseDepthStenctilAsShaderResource(depthStencilSRV);
                 }
@@ -747,18 +762,11 @@ namespace VL.Stride.Rendering
 
         protected virtual void DrawPostFXOnly(RenderContext context, RenderDrawContext drawContext)
         {
+            msaaDepthResolved = false;
+            msaaResolvedDepthIsCurrent = false;
+
             using (drawContext.PushRenderTargetsAndRestore())
             {
-
-                Texture depthStencilSRV = null;
-
-                // Draw [main view | transparent stage]
-                if (TransparentRenderStage != null)
-                {
-                    if (depthStencilSRV == null)
-                        depthStencilSRV = ResolveDepthAsSRV(drawContext);
-                }
-
                 var colorTargetIndex = OpaqueRenderStage?.OutputValidator.Find(typeof(ColorTargetSemantic)) ?? -1;
                 if (colorTargetIndex == -1)
                     return;
@@ -792,12 +800,6 @@ namespace VL.Stride.Rendering
                             CopyToViewOutputTarget(drawContext, renderTargets[colorTargetIndex], viewOutputTarget);
                         }
                     }
-                }
-
-                // Free the depth texture since we won't need it anymore
-                if (depthStencilSRV != null)
-                {
-                    drawContext.Resolver.ReleaseDepthStenctilAsShaderResource(depthStencilSRV);
                 }
             }
         }
@@ -1036,8 +1038,28 @@ namespace VL.Stride.Rendering
             if (!BindDepthAsResourceDuringTransparentRendering)
                 return null;
 
-            var depthStencil = context.CommandList.DepthStencilBuffer;
-            var depthStencilSRV = context.Resolver.ResolveDepthStencil(context.CommandList.DepthStencilBuffer);
+            var commandList = context.CommandList;
+
+            var depthStencil = commandList.DepthStencilBuffer;
+            Texture depthStencilSRV;
+            if (depthStencil.IsMultiSampled)
+            {
+                // The shaders declare a single-sample Texture2D: sample the resolved depth, depth-test against the multisampled one
+                depthStencilSRV = viewDepthStencil;
+                using (context.PushRenderTargetsAndRestore())
+                {
+                    MSAAResolver.Resolve(context, depthStencil, depthStencilSRV);
+                }
+
+                commandList.ResourceBarrierTransition(depthStencilSRV, BarrierLayout.ShaderResource);
+                commandList.ResourceBarrierTransition(depthStencil, BarrierLayout.DepthStencilWrite);
+                msaaDepthResolved = true;
+                msaaResolvedDepthIsCurrent = true;
+            }
+            else
+            {
+                depthStencilSRV = context.Resolver.ResolveDepthStencil(depthStencil);
+            }
 
             var renderView = context.RenderContext.RenderView;
 
@@ -1049,7 +1071,7 @@ namespace VL.Stride.Rendering
                 }
             }
 
-            context.CommandList.SetRenderTargets(null, context.CommandList.RenderTargets);
+            commandList.SetRenderTargets(depthStencilView: null, commandList.RenderTargets);
 
             var depthStencilROCached = context.Resolver.GetDepthStencilAsRenderTarget(depthStencil, this.depthStencilROCached);
             if (depthStencilROCached != this.depthStencilROCached)
@@ -1058,7 +1080,13 @@ namespace VL.Stride.Rendering
                 this.depthStencilROCached?.Dispose();
                 this.depthStencilROCached = depthStencilROCached;
             }
-            context.CommandList.SetRenderTargets(depthStencilROCached, context.CommandList.RenderTargets);
+
+            // Move the depth buffer to the read-only layout so it can be depth-tested and sampled
+            // at the same time (no transition on the copy fallback, where the writable view stays bound)
+            if (depthStencilROCached.IsDepthStencilReadOnly)
+                commandList.ResourceBarrierTransition(depthStencil, BarrierLayout.DepthStencilRead);
+
+            commandList.SetRenderTargets(depthStencilROCached, commandList.RenderTargets);
 
             return depthStencilSRV;
         }
