@@ -44,7 +44,11 @@ namespace VL.Stride.Rendering
 
         private IShadowMapRenderer shadowMapRenderer;
         private Texture depthStencilROCached;
-        private MultisampleCount actualMultisampleCount = MultisampleCount.None;
+        private readonly HashSet<(MultisampleCount Requested, PixelFormat DepthFormat)> loggedFallbacks = [];
+
+        // The multisample count and depth format of the view being drawn, taken from the output its stages were collected with
+        private MultisampleCount drawMultisampleCount = MultisampleCount.None;
+        private PixelFormat drawDepthStencilFormat = DepthBufferFormat;
         private VRDeviceSystem vrSystem;
 
         private readonly Logger logger = GlobalLogger.GetLogger(nameof(ForwardRenderer));
@@ -117,7 +121,7 @@ namespace VL.Stride.Rendering
         public SubsurfaceScatteringBlur SubsurfaceScatteringBlurEffect { get; set; }
 
         /// <summary>
-        /// The level of multi-sampling
+        /// The level of multi-sampling. A change applies from the next frame.
         /// </summary>
         public MultisampleCount MSAALevel { get; set; } = MultisampleCount.None;
 
@@ -149,32 +153,6 @@ namespace VL.Stride.Rendering
             base.InitializeCore();
 
             shadowMapRenderer = Context.RenderSystem.RenderFeatures.OfType<MeshRenderFeature>().FirstOrDefault()?.RenderFeatures.OfType<ForwardLightingRenderFeature>().FirstOrDefault()?.ShadowMapRenderer;
-
-            if (MSAALevel != MultisampleCount.None)
-            {
-                actualMultisampleCount = (MultisampleCount)Math.Min((int)MSAALevel, (int)GraphicsDevice.Features[PixelFormat.R16G16B16A16_Float].MultisampleCountMax);
-                actualMultisampleCount = (MultisampleCount)Math.Min((int)actualMultisampleCount, (int)GraphicsDevice.Features[DepthBufferFormat].MultisampleCountMax);
-
-                // Note: we cannot support MSAA on DX10 now
-                if (GraphicsDevice.Features.HasMultiSampleDepthAsSRV == false)
-                {
-                    // Direct3D has MSAA support starting from version 11 because it requires multisample depth buffers as shader resource views.
-                    // Therefore we force-disable MSAA on any platform that doesn't support MSAA.
-
-                    actualMultisampleCount = MultisampleCount.None;
-                }
-
-                if (actualMultisampleCount != MSAALevel)
-                {
-                    logger.Warning("Multisample count of " + (int)MSAALevel + " samples not supported. Falling back to highest supported sample count of " + (int)actualMultisampleCount + " samples.");
-                }
-
-                if (Platform.Type == PlatformType.iOS)
-                {
-                    // MSAA is not supported on iOS currently because OpenTK doesn't expose "GL.BlitFramebuffer()" on iOS for some reason.
-                    actualMultisampleCount = MultisampleCount.None;
-                }
-            }
 
             var camera = Context.GetCurrentCamera();
 
@@ -238,6 +216,40 @@ namespace VL.Stride.Rendering
             }
         }
 
+        // Clamps MSAALevel to what the device supports for the depth format of a view.
+        private MultisampleCount ClampMultisampleCount(PixelFormat depthFormat)
+        {
+            if (MSAALevel == MultisampleCount.None)
+                return MultisampleCount.None;
+
+            var colorMax = GraphicsDevice.Features[PixelFormat.R16G16B16A16_Float].MultisampleCountMax;
+            var depthMax = GraphicsDevice.Features[depthFormat].MultisampleCountMax;
+
+            var count = (MultisampleCount)Math.Min((int)MSAALevel, (int)colorMax);
+            count = (MultisampleCount)Math.Min((int)count, (int)depthMax);
+
+            // Direct3D has MSAA support starting from version 11 because it requires multisample depth
+            // buffers as shader resource views.
+            var hasMultisampleDepthAsSRV = GraphicsDevice.Features.HasMultiSampleDepthAsSRV;
+            if (!hasMultisampleDepthAsSRV)
+                count = MultisampleCount.None;
+
+            if (count != MSAALevel && loggedFallbacks.Add((MSAALevel, depthFormat)))
+            {
+                var because =
+                    !hasMultisampleDepthAsSRV
+                        ? "this device cannot read a multisampled depth buffer as a shader resource"
+                    : depthMax < MSAALevel
+                        ? $"this device supports at most {(int) depthMax} samples for {depthFormat}"
+                        : $"this device supports at most {(int) colorMax} samples for {PixelFormat.R16G16B16A16_Float}";
+
+                logger.Warning($"Multisample count of {(int) MSAALevel} samples not available, because " +
+                               $"{because}. Falling back to {(int) count} samples.");
+            }
+
+            return count;
+        }
+
         protected virtual void CollectStages(RenderContext context)
         {
             if (OpaqueRenderStage != null)
@@ -254,7 +266,7 @@ namespace VL.Stride.Rendering
 
             if (GBufferRenderStage != null && LightProbes)
             {
-                GBufferRenderStage.Output = new RenderOutputDescription(PixelFormat.None, context.RenderOutput.DepthStencilFormat);
+                GBufferRenderStage.Output = new RenderOutputDescription(PixelFormat.None, context.RenderOutput.DepthStencilFormat, context.RenderOutput.MultisampleCount);
             }
         }
 
@@ -324,7 +336,14 @@ namespace VL.Stride.Rendering
                 // Mark this view as requiring shadows
                 shadowMapRenderer?.RenderViewsWithShadows.Add(context.RenderView);
 
-                context.RenderOutput = new RenderOutputDescription(PostEffects != null ? PixelFormat.R16G16B16A16_Float : context.RenderOutput.RenderTargetFormat0, DepthBufferFormat, MSAALevel);
+                // The pipelines must match the depth buffer that is bound when drawing
+                var depthStencilFormat = context.RenderOutput.DepthStencilFormat;
+                if (depthStencilFormat == PixelFormat.None)
+                    depthStencilFormat = DepthBufferFormat;
+
+                var multisampleCount = ClampMultisampleCount(depthStencilFormat);
+
+                context.RenderOutput = new RenderOutputDescription(PostEffects != null ? PixelFormat.R16G16B16A16_Float : context.RenderOutput.RenderTargetFormat0, depthStencilFormat, multisampleCount);
 
                 CollectStages(context);
 
@@ -677,7 +696,7 @@ namespace VL.Stride.Rendering
                 if (renderPostFX)
                 {
                     // Resolve MSAA targets
-                    if (actualMultisampleCount != MultisampleCount.None)
+                    if (drawMultisampleCount != MultisampleCount.None)
                     {
                         using (drawContext.QueryManager.BeginProfile(Color.Green, CompositingProfilingKeys.MsaaResolve))
                         {
@@ -708,7 +727,7 @@ namespace VL.Stride.Rendering
                     }
                     else
                     {
-                        if (actualMultisampleCount != MultisampleCount.None)
+                        if (drawMultisampleCount != MultisampleCount.None)
                         {
                             using (drawContext.QueryManager.BeginProfile(Color.Green, CompositingProfilingKeys.MsaaResolve))
                             {
@@ -747,7 +766,7 @@ namespace VL.Stride.Rendering
                 // Resolve MSAA targets
                 var renderTargets = currentRenderTargets;
                 var depthStencil = currentDepthStencil;
-                if (actualMultisampleCount != MultisampleCount.None)
+                if (drawMultisampleCount != MultisampleCount.None)
                 {
                     using (drawContext.QueryManager.BeginProfile(Color.Green, CompositingProfilingKeys.MsaaResolve))
                     {
@@ -766,7 +785,7 @@ namespace VL.Stride.Rendering
                 }
                 else
                 {
-                    if (actualMultisampleCount != MultisampleCount.None)
+                    if (drawMultisampleCount != MultisampleCount.None)
                     {
                         using (drawContext.QueryManager.BeginProfile(Color.Green, CompositingProfilingKeys.MsaaResolve))
                         {
@@ -791,6 +810,22 @@ namespace VL.Stride.Rendering
 
             if (ViewportSettings?.ViewportRenderInfo != null)
                 ViewportSettings.ViewportRenderInfo.RenderTargetSize = viewport.Size;
+
+            // A shared renderer collects all its views before drawing any, so the drawn view's values come from its own stage output.
+            // Viewports draw with the stages of their first view: the main view collects none in that case.
+            var drawsViewports = VRSettings is not { Enabled: true, VRDevice.CanInitialize: true } && ViewportSettings.Enabled && ViewportSettings.Views?.Count > 0;
+            var drawnView = drawsViewports ? ViewportSettings.Views[0].View : context.RenderView;
+            if (OpaqueRenderStage != null)
+            {
+                var output = drawnView.GetRenderStageOutput(OpaqueRenderStage);
+                drawMultisampleCount = output.MultisampleCount;
+                drawDepthStencilFormat = output.DepthStencilFormat == PixelFormat.None ? DepthBufferFormat : output.DepthStencilFormat;
+            }
+            else
+            {
+                drawMultisampleCount = MultisampleCount.None;
+                drawDepthStencilFormat = DepthBufferFormat;
+            }
 
             using (drawContext.PushRenderTargetsAndRestore())
             {
@@ -857,7 +892,7 @@ namespace VL.Stride.Rendering
 
                                     // Allocate (MSAA-aware) intermediate targets sized to this eye's buffer so the normal
                                     // resolve pipeline in DrawView can run, then write/copy the final image straight into it.
-                                    var eyeDepthStencilDescription = TextureDescription.New2D(stereoEyeBuffer.Width, stereoEyeBuffer.Height, 1, DepthBufferFormat, TextureFlags.ShaderResource | TextureFlags.DepthStencil);
+                                    var eyeDepthStencilDescription = TextureDescription.New2D(stereoEyeBuffer.Width, stereoEyeBuffer.Height, 1, drawDepthStencilFormat, TextureFlags.ShaderResource | TextureFlags.DepthStencil);
                                     var eyeDepthStencil = PushScopedResource(drawContext.GraphicsContext.Allocator.GetTemporaryTexture2D(eyeDepthStencilDescription));
 
                                     PrepareRenderTargets(drawContext, stereoEyeBuffer, eyeDepthStencil);
@@ -1076,14 +1111,14 @@ namespace VL.Stride.Rendering
 
             for (int index = 0; index < renderTargets.Count; index++)
             {
-                if (renderTargets[index].Semantic is ColorTargetSemantic && PostEffects == null && actualMultisampleCount == MultisampleCount.None)
+                if (renderTargets[index].Semantic is ColorTargetSemantic && PostEffects == null && drawMultisampleCount == MultisampleCount.None)
                 {
                     currentRenderTargets[index] = outputRenderTarget;
                 }
                 else
                 {
                     var description = renderTargets[index];
-                    var textureDescription = TextureDescription.New2D(outputRenderTarget.Width, outputRenderTarget.Height, 1, description.Format, TextureFlags.RenderTarget | TextureFlags.ShaderResource, 1, GraphicsResourceUsage.Default, actualMultisampleCount);
+                    var textureDescription = TextureDescription.New2D(outputRenderTarget.Width, outputRenderTarget.Height, 1, description.Format, TextureFlags.RenderTarget | TextureFlags.ShaderResource, 1, GraphicsResourceUsage.Default, drawMultisampleCount);
                     currentRenderTargets[index] = PushScopedResource(drawContext.GraphicsContext.Allocator.GetTemporaryTexture2D(textureDescription));
                 }
 
@@ -1091,14 +1126,14 @@ namespace VL.Stride.Rendering
             }
 
             // Prepare depth buffer
-            if (actualMultisampleCount == MultisampleCount.None)
+            if (drawMultisampleCount == MultisampleCount.None)
             {
                 currentDepthStencil = outputDepthStencil;
             }
             else
             {
                 var description = outputDepthStencil.Description;
-                var textureDescription = TextureDescription.New2D(description.Width, description.Height, 1, description.Format, TextureFlags.DepthStencil | TextureFlags.ShaderResource, 1, GraphicsResourceUsage.Default, actualMultisampleCount);
+                var textureDescription = TextureDescription.New2D(description.Width, description.Height, 1, description.Format, TextureFlags.DepthStencil | TextureFlags.ShaderResource, 1, GraphicsResourceUsage.Default, drawMultisampleCount);
                 currentDepthStencil = PushScopedResource(drawContext.GraphicsContext.Allocator.GetTemporaryTexture2D(textureDescription));
             }
             drawContext.CommandList.ResourceBarrierTransition(currentDepthStencil, BarrierLayout.DepthStencilWrite);
@@ -1128,7 +1163,7 @@ namespace VL.Stride.Rendering
             if (viewDepthStencil == null || viewDepthStencil.MultisampleCount != MultisampleCount.None)
             {
                 viewDepthStencil = PushScopedResource(drawContext.GraphicsContext.Allocator.GetTemporaryTexture2D(
-                    TextureDescription.New2D(renderTargetsSize.Width, renderTargetsSize.Height, 1, DepthBufferFormat,
+                    TextureDescription.New2D(renderTargetsSize.Width, renderTargetsSize.Height, 1, drawDepthStencilFormat,
                         TextureFlags.ShaderResource | TextureFlags.DepthStencil)));
             }
 
