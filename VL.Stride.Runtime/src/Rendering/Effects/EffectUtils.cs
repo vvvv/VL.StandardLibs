@@ -114,9 +114,13 @@ namespace VL.Stride.Rendering
 
         internal static void RegisterFilePath(this ShaderSourceManager shaderSourceManager, ShaderMetadata shaderMetadata)
         {
+            // Without a file, Stride's shader source manager loads the shader by its URL
+            if (shaderMetadata.FilePath is not { } filePath)
+                return;
+
             lock (shaderSourceManager.GetLocker())
             {
-                shaderSourceManager.UrlToFilePath[shaderMetadata.Url] = shaderMetadata.FilePath;
+                shaderSourceManager.UrlToFilePath[shaderMetadata.Url] = filePath;
             }
         }
 
@@ -236,19 +240,22 @@ namespace VL.Stride.Rendering
 
                     // get source code
                     var code = GetShaderSourceCode(shaderName, fileProvider, shaderSourceManager);
+                    if (code is null)
+                        return false;
+
                     var inputFileName = GetPathOfSdslShader(shaderName, fileProvider) ?? shaderName + ".sdsl";
 
                     // The parser doesn't know the preprocessor directives (#if ...), Stride's shader loader runs the preprocessor first as well
                     var preprocessedCode = MonoGamePreProcessor.Run(code, inputFileName, ("class", "shader"));
                     var parsingResult = SDSLParser.Parse(preprocessedCode);
 
-                    if (parsingResult.Errors.Any())
+                    if (parsingResult.Errors.Any() || parsingResult.AST is not ShaderFile shaderFile)
                     {
                         return false;
                     }
                     else //success
                     {
-                        localResult = new ParsedShader((ShaderFile)parsingResult.AST, inputFileName);
+                        localResult = new ParsedShader(shaderFile, inputFileName);
 
                         foreach (var parentShader in resultRef.ParentShaders)
                         {

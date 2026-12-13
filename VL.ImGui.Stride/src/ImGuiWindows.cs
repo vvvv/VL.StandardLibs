@@ -1,4 +1,4 @@
-﻿using ImGuiNET;
+using ImGuiNET;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 
@@ -259,7 +259,10 @@ namespace VL.ImGui.Stride
                     for (int i = 0; i < numMonitors; i++)
                     {
                         Vector2 pos = new Vector2(outputs[i].DesktopBounds.X, outputs[i].DesktopBounds.Y);
-                        Vector2 size = new Vector2(outputs[i].CurrentDisplayMode.Value.Width, outputs[i].CurrentDisplayMode.Value.Height);
+                        // Without a display mode (Stride can't read it), the monitor is as large as its desktop bounds
+                        Vector2 size = outputs[i].CurrentDisplayMode is { } mode
+                            ? new Vector2(mode.Width, mode.Height)
+                            : new Vector2(outputs[i].DesktopBounds.Width, outputs[i].DesktopBounds.Height);
 
                         ImGuiPlatformMonitorPtr monitor = platformIO.Monitors[i];
                         monitor.DpiScale = 1f; // TODO GET SCALE PER MONITOR

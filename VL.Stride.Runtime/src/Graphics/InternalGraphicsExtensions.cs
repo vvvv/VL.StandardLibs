@@ -1,4 +1,4 @@
-﻿using Silk.NET.Core.Native;
+using Silk.NET.Core.Native;
 using Silk.NET.Direct3D11;
 using Silk.NET.DXGI;
 using Stride.Core;
@@ -205,7 +205,7 @@ static class InternalGraphicsExtensions
     extension<T>(ComPtr<T> comPtr) where T : unmanaged, IComVtbl<T>
     {
         /// <summary>
-        ///   Reinterprets a <see cref="ComPtr{T}"/> to an interface of type <typeparamref name="TFrom"/> as a
+        ///   Reinterprets a <see cref="ComPtr{T}"/> to an interface of type <typeparamref name="T"/> as a
         ///   COM pointer to an interface of type <typeparamref name="TTo"/> which inherits from it
         ///   (i.e., from a more <strong>generic type</strong> to a more <strong>specific type</strong>).
         /// </summary>

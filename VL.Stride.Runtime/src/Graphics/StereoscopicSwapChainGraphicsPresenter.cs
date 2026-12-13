@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -55,7 +55,6 @@ internal unsafe class StereoscopicSwapChainGraphicsPresenter : GraphicsPresenter
     internal uint NativeSwapChainVersion => swapChainVersion;
 
     private int bufferCount;
-    private uint bufferSwapIndex;
 
     // TODO: This boxes the ComPtr, which is not ideal
     /// <inheritdoc/>
@@ -352,7 +351,6 @@ internal unsafe class StereoscopicSwapChainGraphicsPresenter : GraphicsPresenter
         //   This increments the reference count of the COM object,
         //   so we need to Release() it when discarding or swapping it.
         var backBufferTexture = GetBackBuffer<BackBufferResourceType>(0);
-        bufferSwapIndex = 0;
 
         // Put it in our Back-Buffer Texture
         //   Texture.InitializeFromImpl also increments the reference count when storing the COM pointer;
@@ -402,7 +400,6 @@ internal unsafe class StereoscopicSwapChainGraphicsPresenter : GraphicsPresenter
         //   This increments the reference count of the COM object,
         //   so we need to Release() it when discarding or swapping it.
         var backBufferTexture = GetBackBuffer<BackBufferResourceType>();
-        bufferSwapIndex = 0;
 
         // Put it in our back buffer texture
         //   Texture.InitializeFromImpl also increments the reference count when storing the COM pointer;

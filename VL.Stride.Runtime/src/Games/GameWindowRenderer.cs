@@ -204,9 +204,9 @@ namespace VL.Stride.Games
                 // Perform begin of frame presenter operations
                 var commandList = Game.GraphicsContext.CommandList;
                 if (Presenter.DepthStencilBuffer != null)
-                    commandList.ResourceBarrierTransition(Presenter.DepthStencilBuffer, GraphicsResourceState.DepthWrite);
+                    commandList.ResourceBarrierTransition(Presenter.DepthStencilBuffer, BarrierLayout.DepthStencilWrite);
                 if (Presenter.BackBuffer != null)
-                    commandList.ResourceBarrierTransition(Presenter.BackBuffer, GraphicsResourceState.RenderTarget);
+                    commandList.ResourceBarrierTransition(Presenter.BackBuffer, BarrierLayout.RenderTarget);
 
                 Presenter.BeginDraw(commandList);
 
@@ -320,7 +320,7 @@ namespace VL.Stride.Games
                 }
 
                 if (Presenter.BackBuffer != null)
-                    commandList.ResourceBarrierTransition(Presenter.BackBuffer, GraphicsResourceState.Present);
+                    commandList.ResourceBarrierTransition(Presenter.BackBuffer, BarrierLayout.Present);
 
                 try
                 {

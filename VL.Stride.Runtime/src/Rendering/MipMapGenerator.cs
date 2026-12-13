@@ -1,4 +1,4 @@
-﻿// Much of this code is based on Stride's VideoTexture class.
+// Much of this code is based on Stride's VideoTexture class.
 
 using Stride.Core;
 using Stride.Graphics;
@@ -138,7 +138,8 @@ namespace VL.Stride.Rendering
         protected override void InitializeCore()
         {
             // We want to sample mip maps using point filtering (to make sure nothing bleeds between mip maps).
-            minMagLinearMipPointSampler = SamplerState.New(GraphicsDevice, new SamplerStateDescription(TextureFilter.MinMagLinearMipPoint, TextureAddressMode.Clamp))
+            var samplerDescription = new SamplerStateDescription(TextureFilter.MinMagLinearMipPoint, TextureAddressMode.Clamp);
+            minMagLinearMipPointSampler = SamplerState.New(GraphicsDevice, in samplerDescription)
                 .DisposeBy(this);
 
             // Allocate the effect for copying regular 2d textures:

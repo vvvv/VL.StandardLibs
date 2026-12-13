@@ -1,4 +1,4 @@
-﻿#nullable enable
+#nullable enable
 using Stride.Core.IO;
 using Stride.Core.Mathematics;
 using Stride.Engine;
@@ -268,7 +268,7 @@ namespace VL.Stride.Rendering
             innerType = typeof(VoidOrUnknown);
             foreach (var baseShader in ParsedShader?.BaseShaders ?? Enumerable.Empty<ParsedShader>())
             {
-                var baseName = baseShader?.ShaderClass?.Name;
+                var baseName = baseShader?.ShaderClass?.Name?.Name;
                 if (!string.IsNullOrWhiteSpace(baseName))
                 {
                     if (knownShaderFXTypes.TryGetValue(baseName, out var type))

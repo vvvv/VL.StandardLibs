@@ -1,4 +1,4 @@
-﻿using Stride.Games;
+using Stride.Games;
 using System;
 using VL.Core;
 using VL.Lib.Reactive;
@@ -16,7 +16,7 @@ internal class VLGameContextFactory
         int requestedHeight = 0, 
         bool isUserManagingRun = false)
     {
-        if (appContextType == AppContextType.Desktop && OperatingSystem.IsWindows())
+        if (appContextType == AppContextType.DesktopWinForms && OperatingSystem.IsWindows())
         {
             return new GameContextWinforms(
                 new VLGameForm(nodeContext, new(alwaysOnTop, extendIntoTitleBar)),

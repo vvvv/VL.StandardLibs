@@ -1,4 +1,4 @@
-﻿using Stride.Core.Mathematics;
+using Stride.Core.Mathematics;
 using Stride.Graphics;
 using System;
 using System.Collections.Generic;
@@ -89,7 +89,7 @@ namespace VL.Stride.Graphics
                     lifetime.Add(disposable);
                     return generator =>
                     {
-                        var st = SamplerState.New(gdh.Resource, generator.v);
+                        var st = SamplerState.New(gdh.Resource, in generator.v);
                         disposable.Disposable = st;
                         return st;
                     };
