@@ -12,6 +12,17 @@
     <DotNetTargetingPackVersion>10.0.15</DotNetTargetingPackVersion>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The advisories of SixLabors.ImageSharp 3.1.12, which Stride.Foundation 4.4 references: Stride keeps it on 4.4 because of
+         ImageSharp's license check (stride3d/stride#3971) and replaces ImageSharp in 4.5 (stride3d/stride#4044). Remove with the
+         update to Stride 4.5. -->
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-gwg2-r3hj-4w44" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-wmxv-xphr-5c9g" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-j3p4-wp97-rph4" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-j9gm-c75j-xc9q" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-jjfr-hcj7-qf5w" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-v76p-62qx-wwq2" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageVersion Include="AudioSwitcher.AudioApi.CoreAudio" Version="4.0.0-alpha5" />
     <PackageVersion Include="AudioSwitcher.AudioApi" Version="4.0.0-alpha5" />
     <PackageVersion Include="Collections.Pooled" Version="1.0.82" />
