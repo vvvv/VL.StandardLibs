@@ -30,9 +30,9 @@ namespace VL.Stride.Graphics
         public static Buffer? GetCounter(this Buffer buffer) => buffer.Tags.Get(CounterKey)?.Buffer;
 
         /// <summary>
-        /// Whether the buffer has a count, without creating it.
+        /// Whether the buffer has a count, without creating it: not a disposed buffer, whose count went with it.
         /// </summary>
-        internal static bool HasCounter(this Buffer buffer) => buffer.Tags.Get(CounterKey) != null;
+        internal static bool HasCounter(this Buffer buffer) => buffer.Tags.Get(CounterKey) is { IsDisposed: false };
 
         /// <summary>
         /// Sets the count (0: empty) on the GPU timeline.
@@ -81,13 +81,18 @@ namespace VL.Stride.Graphics
 
         private static Buffer GetCounterOrThrow(Buffer buffer)
         {
-            return buffer.GetCounter() ?? throw new ArgumentException(MissingCounterMessage, nameof(buffer));
+            var counter = buffer.Tags.Get(CounterKey);
+            if (counter is { IsDisposed: true })
+                throw new ObjectDisposedException(nameof(buffer), "The buffer was disposed, and its count with it.");
+            return counter?.Buffer ?? throw new ArgumentException(MissingCounterMessage, nameof(buffer));
         }
 
         private sealed class Counter(GraphicsDevice device) : IDisposable
         {
             private Buffer? buffer;
             private bool disposed;
+
+            public bool IsDisposed => disposed;
 
             public Buffer? Buffer
             {

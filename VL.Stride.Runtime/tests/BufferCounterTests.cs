@@ -284,6 +284,18 @@ public class BufferCounterTests : StrideTestFixture
     }
 
     [Test]
+    public void ADisposedBufferHasNoCountLeft()
+    {
+        // As Fuse's AppendBuffer (FrameReset) did with the buffer of the frame before: a renderer that still holds it skips it
+        var buffer = NewBuffer(StructuredBufferType.StructuredAppendBuffer, own: false);
+        Assert.That(buffer.HasCounter(), Is.True);
+        buffer.Dispose();
+
+        Assert.That(buffer.HasCounter(), Is.False);
+        Assert.That(() => CommandList.ResetCounter(buffer), Throws.TypeOf<ObjectDisposedException>().With.Message.Contains("disposed"));
+    }
+
+    [Test]
     public void CopyCounterWritesOneSlotOfTheDestination()
     {
         var buffer = NewBuffer(StructuredBufferType.StructuredAppendBuffer);
