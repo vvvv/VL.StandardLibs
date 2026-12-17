@@ -118,6 +118,9 @@ namespace VL.Stride.Lib
                 game.CompileEffectsSynchronously = Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--compile-effects-synchronously");
                 // --no-vsync: the windows present without waiting for vsync, see VLGame.NoVSync
                 game.NoVSync = Array.Exists(Environment.GetCommandLineArgs(), argument => argument == "--no-vsync");
+                // Stride's shader corpus names the effects of a patch's app after it, see VLGame.ShaderCorpusSource
+                if (appHost.IsUser)
+                    game.ShaderCorpusSource = $"vvvv/{appHost.AppName}";
 
                 var assetBuildService = new AssetBuilderServiceScript();
                 game.Services.AddService(assetBuildService);

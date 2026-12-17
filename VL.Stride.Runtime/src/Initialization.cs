@@ -66,6 +66,11 @@ namespace VL.Stride.Core
                 // must not read what another one is writing (the first vvvv's working directory is the one next to vvvv.exe, as before)
                 ((FileSystemProvider)VirtualFileSystem.ApplicationCache).ChangeBasePath(Path.Combine(workingDir, "cache"));
             }
+
+            // Stride's shader corpus: records the effects compiled in this process when STRIDE_SHADER_CORPUS_CAPTURE names a folder, else nothing.
+            // The game of a patch's app names its effects (VLGame.ShaderCorpusSource); what the node factories compile while a document loads
+            // keeps Stride's default, the name of the process.
+            ShaderCorpusCapture.Enable();
         }
 
         private void AppHost_PluginLoaded(object sender, PluginLoadedEventArgs args)

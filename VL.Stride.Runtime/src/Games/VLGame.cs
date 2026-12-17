@@ -67,6 +67,13 @@ namespace VL.Stride.Games
         /// </summary>
         internal bool NoVSync { get; set; }
 
+        /// <summary>
+        /// The source Stride's shader corpus records for the effects this game compiles, when <c>STRIDE_SHADER_CORPUS_CAPTURE</c> names a folder
+        /// (the <c>ShaderCorpusSource</c> of its effect compiler). VL.Stride's Initialization gives the game of a patch's app
+        /// <c>vvvv/&lt;name of the app&gt;</c>; without one, Stride records the name of the process. Set it before the game runs.
+        /// </summary>
+        internal string ShaderCorpusSource { get; set; }
+
         private bool captureInProgress;
         private readonly NodeFactoryRegistry NodeFactoryRegistry;
 
@@ -208,6 +215,7 @@ namespace VL.Stride.Games
             EffectSystem.InstallEffectCompilerWithCustomPaths();
             if (CompileEffectsSynchronously)
                 ((EffectCompilerCache)EffectSystem.Compiler).CompileEffectAsynchronously = false;
+            ((EffectCompilerBase)EffectSystem.Compiler).ShaderCorpusSource = ShaderCorpusSource;
 
             // For the stats of vvvv's automation mode
             deviceStatistics = new DeviceStatistics(this);
