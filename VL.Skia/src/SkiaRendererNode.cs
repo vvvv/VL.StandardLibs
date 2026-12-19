@@ -69,7 +69,10 @@ public sealed class SkiaRendererNode : IDisposable
         {
             if (saveBounds)
             {
-                var writeBounds = _renderer.BoundsChanged
+                // Only what moves or sizes the window once it shows goes into the patch. The bounds it opens with are the pin's, or
+                // the default it picked: writing those would change a patch nobody touched.
+                var writeBounds = Observable.FromEventPattern(_renderer, nameof(Form.Shown)).Take(1)
+                    .SelectMany(_ => _renderer.BoundsChanged.DistinctUntilChanged().Skip(1))
                     .Throttle(TimeSpan.FromSeconds(0.5))
                     .Subscribe(r =>
                     {
