@@ -7,15 +7,13 @@ using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
-using System.Threading;
 
 namespace VL.Core;
 
 internal static class AppWorkingDirectory
 {
     private static readonly ConcurrentDictionary<string, string> InstanceDirectories = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly List<Mutex> InstanceDirectoryMutexes = new();
-    private static readonly object MutexListLock = new();
+    private static readonly List<InstanceDirectory> HeldInstanceDirectories = new();
 
     /// <summary>
     /// Gets an application-specific working directory for storing data.
@@ -34,7 +32,15 @@ internal static class AppWorkingDirectory
         if (sharedDirectory is null || !usePerInstanceDirectory)
             return sharedDirectory;
 
-        return InstanceDirectories.GetOrAdd(sharedDirectory, AllocatePerInstanceDirectory);
+        return InstanceDirectories.GetOrAdd(sharedDirectory, static sharedDirectory =>
+        {
+            var processPath = Environment.ProcessPath ?? Assembly.GetEntryAssembly()?.Location ?? AppContext.BaseDirectory;
+            var instanceDirectory = InstanceDirectory.Allocate(sharedDirectory, processPath);
+            // Held for the lifetime of the process
+            lock (HeldInstanceDirectories)
+                HeldInstanceDirectories.Add(instanceDirectory);
+            return instanceDirectory.Path;
+        });
     }
 
     internal static string GetWorkingDirectoryForVVVVOrApp(string? vvvvVersion)
@@ -71,68 +77,69 @@ internal static class AppWorkingDirectory
 
         return null;
     }
+}
 
-    private static string AllocatePerInstanceDirectory(string sharedDirectory)
+/// <summary>
+/// The working directory a process holds: the first process of an executable takes the shared directory itself, each further one
+/// running at the same time a folder <c>instance-NNNN</c> in it.
+/// </summary>
+/// <remarks>
+/// The hold is a lock file in the directory, open without sharing and deleted when it closes, so that it ends with the process.
+/// A file is seen by every process that writes into the directory, also by one in another AppContainer, where a named mutex is not:
+/// each container has a namespace of its own for named objects.
+/// The name of the file carries the path of the executable, so that different executables (vvvv and vvvvc) share the directory.
+/// </remarks>
+internal sealed class InstanceDirectory : IDisposable
+{
+    private const int ERROR_SHARING_VIOLATION = 32;
+    private const int ERROR_LOCK_VIOLATION = 33;
+
+    private readonly FileStream lockFile;
+
+    private InstanceDirectory(string path, FileStream lockFile)
     {
-        Directory.CreateDirectory(sharedDirectory);
+        Path = path;
+        this.lockFile = lockFile;
+    }
 
-        var instanceKey = string.Concat(
-            Path.GetFullPath(sharedDirectory),
-            "|",
-            Environment.ProcessPath ?? Assembly.GetEntryAssembly()?.Location ?? AppContext.BaseDirectory);
+    public string Path { get; }
 
-        // Try to use the base directory for the first instance (slot -1)
-        var baseMutexName = BuildMutexName(instanceKey, -1);
-        var baseMutex = new Mutex(initiallyOwned: false, name: baseMutexName);
-        if (TryAcquire(baseMutex))
+    public static InstanceDirectory Allocate(string sharedDirectory, string processPath)
+    {
+        var lockFileName = GetLockFileName(processPath);
+        for (var slot = -1; ; slot++)
         {
-            lock (MutexListLock)
-            {
-                InstanceDirectoryMutexes.Add(baseMutex);
-            }
-            return sharedDirectory;
-        }
-        baseMutex.Dispose();
-
-        // Fall back to numbered instances
-        for (var slot = 0; ; slot++)
-        {
-            var mutexName = BuildMutexName(instanceKey, slot);
-            var mutex = new Mutex(initiallyOwned: false, name: mutexName);
-            if (!TryAcquire(mutex))
-            {
-                mutex.Dispose();
-                continue;
-            }
-
-            lock (MutexListLock)
-            {
-                InstanceDirectoryMutexes.Add(mutex);
-            }
-
-            var directory = Path.Combine(sharedDirectory, $"instance-{slot:D4}");
+            var directory = slot < 0 ? sharedDirectory : System.IO.Path.Combine(sharedDirectory, $"instance-{slot:D4}");
             Directory.CreateDirectory(directory);
-            return directory;
+            var lockFile = TryLock(System.IO.Path.Combine(directory, lockFileName));
+            if (lockFile != null)
+                return new InstanceDirectory(directory, lockFile);
         }
     }
 
-    private static bool TryAcquire(Mutex mutex)
+    public void Dispose() => lockFile.Dispose();
+
+    private static FileStream? TryLock(string lockFilePath)
     {
         try
         {
-            return mutex.WaitOne(0);
+            return new FileStream(lockFilePath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, bufferSize: 1, FileOptions.DeleteOnClose);
         }
-        catch (AbandonedMutexException)
+        catch (IOException e) when ((e.HResult & 0xFFFF) is ERROR_SHARING_VIOLATION or ERROR_LOCK_VIOLATION)
         {
-            return true;
+            // Held by another process
+            return null;
+        }
+        catch (UnauthorizedAccessException) when (File.Exists(lockFilePath))
+        {
+            // Released by another process but not deleted yet
+            return null;
         }
     }
 
-    private static string BuildMutexName(string instanceKey, int slot)
+    private static string GetLockFileName(string processPath)
     {
-        var keyBytes = Encoding.UTF8.GetBytes($"{instanceKey}|{slot}");
-        var hashBytes = SHA256.HashData(keyBytes);
-        var hash = Convert.ToHexString(hashBytes);
-        return $"Global\\VL-AppWorkingDirectory-{hash}";
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(processPath)));
+        return $".vl-instance-{hash[..16]}.lock";
     }
 }
