@@ -1,3 +1,4 @@
+using Stride.Core.Collections;
 using Stride.Core.Diagnostics;
 using Stride.Core.IO;
 using Stride.Core.Mathematics;
@@ -10,6 +11,7 @@ using Stride.Shaders.Compiler;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -192,7 +194,25 @@ namespace VL.Stride.Games
             Settings.EffectCompilation = EffectCompilationMode.Local;
             Settings.RecordUsedEffects = false;
 
-            base.Initialize();
+            // Game.Initialize creates the input system and initializes it later in the same call: guard it when it is added
+            EventHandler<TrackingCollectionChangedEventArgs> guardInput = null;
+            guardInput = (_, e) =>
+            {
+                if (e.Action == NotifyCollectionChangedAction.Add && e.Item is InputSystem inputSystem)
+                {
+                    GameSystems.CollectionChanged -= guardInput;
+                    GamepadScanGuard.Install(inputSystem.Manager);
+                }
+            };
+            GameSystems.CollectionChanged += guardInput;
+            try
+            {
+                base.Initialize();
+            }
+            finally
+            {
+                GameSystems.CollectionChanged -= guardInput;
+            }
 
             // Every presenter of the device reads this tag before its own present interval. The device doesn't exist yet: the game creates it
             // after Initialize, and may create it again
